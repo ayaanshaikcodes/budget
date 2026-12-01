@@ -1,0 +1,288 @@
+"use client";
+import * as React from "react";
+import { toast } from "sonner";
+import { createClient } from "@/lib/supabase/client";
+import type { Account, Category, NewTransaction, Profile, SavingsGoal, Transaction } from "@/lib/types";
+import { limitStatus, spendByCategory } from "@/lib/finance";
+import { monthKey, money, todayHK } from "@/lib/utils";
+
+type Store = {
+  ready: boolean;
+  userId: string | null;
+  email: string | null;
+  profile: Profile | null;
+  accounts: Account[];
+  categories: Category[];
+  transactions: Transaction[];
+  goals: SavingsGoal[];
+  refresh: () => Promise<void>;
+  addTransaction: (t: NewTransaction) => Promise<Transaction | null>;
+  addTransactions: (t: NewTransaction[]) => Promise<number>;
+  updateTransaction: (id: string, patch: Partial<NewTransaction>) => Promise<boolean>;
+  deleteTransaction: (id: string) => Promise<void>;
+  saveAccount: (a: Partial<Account> & { name: string; kind: Account["kind"] }) => Promise<Account | null>;
+  deleteAccount: (id: string) => Promise<void>;
+  saveCategory: (c: Partial<Category> & { name: string; type: Category["type"] }) => Promise<Category | null>;
+  deleteCategory: (id: string) => Promise<void>;
+  updateProfile: (patch: Partial<Profile>) => Promise<void>;
+  saveGoal: (g: Partial<SavingsGoal> & { name: string; target_amount: number }) => Promise<void>;
+  deleteGoal: (id: string) => Promise<void>;
+  // composer
+  composer: { open: boolean; editing: Transaction | null; prefill: Partial<NewTransaction> | null };
+  openComposer: (opts?: { editing?: Transaction; prefill?: Partial<NewTransaction> }) => void;
+  closeComposer: () => void;
+};
+
+const Ctx = React.createContext<Store | null>(null);
+export function useStore() {
+  const s = React.useContext(Ctx);
+  if (!s) throw new Error("useStore outside provider");
+  return s;
+}
+
+const num = <T extends object>(row: T, keys: (keyof T)[]) => {
+  const r = { ...row };
+  for (const k of keys) if (r[k] != null) (r as Record<keyof T, unknown>)[k] = Number(r[k]);
+  return r;
+};
+const normTx = (t: Transaction) => num(t, ["amount"]);
+const normAcc = (a: Account) => num(a, ["opening_balance"]);
+const normCat = (c: Category) => num(c, ["monthly_limit"]);
+const normProfile = (p: Profile) => num(p, ["monthly_budget", "monthly_income", "savings_goal_monthly"]);
+const normGoal = (g: SavingsGoal) => num(g, ["target_amount", "saved_amount"]);
+const sortTx = (a: Transaction, b: Transaction) => (a.date === b.date ? b.created_at.localeCompare(a.created_at) : b.date.localeCompare(a.date));
+
+export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const supabase = React.useMemo(() => createClient(), []);
+  const [ready, setReady] = React.useState(false);
+  const [userId, setUserId] = React.useState<string | null>(null);
+  const [email, setEmail] = React.useState<string | null>(null);
+  const [profile, setProfile] = React.useState<Profile | null>(null);
+  const [accounts, setAccounts] = React.useState<Account[]>([]);
+  const [categories, setCategories] = React.useState<Category[]>([]);
+  const [transactions, setTransactions] = React.useState<Transaction[]>([]);
+  const [goals, setGoals] = React.useState<SavingsGoal[]>([]);
+  const [composer, setComposer] = React.useState<Store["composer"]>({ open: false, editing: null, prefill: null });
+
+  const txRef = React.useRef(transactions);
+  const catRef = React.useRef(categories);
+  const profileRef = React.useRef(profile);
+  React.useLayoutEffect(() => {
+    txRef.current = transactions;
+    catRef.current = categories;
+    profileRef.current = profile;
+  }, [transactions, categories, profile]);
+
+  const refresh = React.useCallback(async () => {
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) {
+      window.location.assign(window.location.origin + "/login");
+      return;
+    }
+    setUserId(u.user.id);
+    setEmail(u.user.email ?? null);
+    const [p, a, c, g] = await Promise.all([
+      supabase.from("profiles").select("*").eq("id", u.user.id).maybeSingle(),
+      supabase.from("accounts").select("*").order("sort").order("created_at"),
+      supabase.from("categories").select("*").order("sort").order("created_at"),
+      supabase.from("savings_goals").select("*").order("created_at"),
+    ]);
+    const all: Transaction[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabase.from("transactions").select("*").order("date", { ascending: false }).order("created_at", { ascending: false }).range(from, from + 999);
+      if (error) {
+        toast.error("Couldn't load transactions: " + error.message);
+        break;
+      }
+      all.push(...(data as Transaction[]));
+      if (!data || data.length < 1000) break;
+    }
+    if (p.error || a.error || c.error) toast.error("Couldn't load your data. Pull to refresh.");
+    setProfile(p.data ? normProfile(p.data as Profile) : null);
+    setAccounts(((a.data as Account[]) ?? []).map(normAcc));
+    setCategories(((c.data as Category[]) ?? []).map(normCat));
+    setGoals(((g.data as SavingsGoal[]) ?? []).map(normGoal));
+    setTransactions(all.map(normTx));
+    setReady(true);
+  }, [supabase]);
+
+  React.useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial async data load
+    refresh();
+    // pick up transactions logged by the iPhone Shortcut while the app was in the background
+    const onVis = () => document.visibilityState === "visible" && refresh();
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [refresh]);
+
+  const checkLimit = React.useCallback((t: Transaction, before: Transaction[]) => {
+    if (t.type !== "expense" || !t.category_id || monthKey(t.date) !== monthKey(todayHK())) return;
+    const cats = catRef.current;
+    const ym = monthKey(t.date);
+    const range = { start: ym + "-01", end: ym + "-31" };
+    const prevRow = spendByCategory(before, cats, range).find((r) => r.category.id === t.category_id);
+    const nextRow = spendByCategory([t, ...before], cats, range).find((r) => r.category.id === t.category_id);
+    if (!nextRow?.limit || !prevRow) return;
+    const was = limitStatus(prevRow.spent, prevRow.limit);
+    const now = limitStatus(nextRow.spent, nextRow.limit);
+    if (now === was || now === "ok") return;
+    const name = nextRow.category.name;
+    const title = now === "over" ? `${name} limit reached` : `${name} at ${Math.round((nextRow.spent / nextRow.limit) * 100)}%`;
+    const body = now === "over" ? `${money(nextRow.spent)} of ${money(nextRow.limit)} — time to pause this category.` : `${money(nextRow.limit - nextRow.spent)} left this month.`;
+    (now === "over" ? toast.error : toast.warning)(title, { description: body, duration: 6000 });
+    if (profileRef.current?.notify_budget) {
+      fetch("/api/push/notify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, body, tag: "limit-" + nextRow.category.id }) }).catch(() => {});
+    }
+  }, []);
+
+  const addTransaction = React.useCallback<Store["addTransaction"]>(async (t) => {
+    const { data, error } = await supabase.from("transactions").insert(t).select().single();
+    if (error) {
+      toast.error(error.message);
+      return null;
+    }
+    const row = normTx(data as Transaction);
+    const before = txRef.current;
+    setTransactions((xs) => [row, ...xs].sort(sortTx));
+    checkLimit(row, before);
+    return row;
+  }, [supabase, checkLimit]);
+
+  const addTransactions = React.useCallback<Store["addTransactions"]>(async (ts) => {
+    let n = 0;
+    for (let i = 0; i < ts.length; i += 200) {
+      const batch = ts.slice(i, i + 200);
+      const { data, error } = await supabase.from("transactions").insert(batch).select("id");
+      if (!error) {
+        n += data?.length ?? 0;
+        continue;
+      }
+      if (error.code !== "23505") {
+        toast.error(error.message);
+        break;
+      }
+      // a row in this batch was already imported: insert one by one, skipping duplicates
+      for (const row of batch) {
+        const r = await supabase.from("transactions").insert(row).select("id");
+        if (!r.error) n++;
+        else if (r.error.code !== "23505") {
+          toast.error(r.error.message);
+          break;
+        }
+      }
+    }
+    await refresh();
+    return n;
+  }, [supabase, refresh]);
+
+  const updateTransaction = React.useCallback<Store["updateTransaction"]>(async (id, patch) => {
+    const { data, error } = await supabase.from("transactions").update(patch).eq("id", id).select().single();
+    if (error) {
+      toast.error(error.message);
+      return false;
+    }
+    setTransactions((xs) => xs.map((x) => (x.id === id ? normTx(data as Transaction) : x)).sort(sortTx));
+    return true;
+  }, [supabase]);
+
+  const deleteTransaction = React.useCallback<Store["deleteTransaction"]>(async (id) => {
+    const prev = txRef.current.find((x) => x.id === id);
+    setTransactions((xs) => xs.filter((x) => x.id !== id));
+    const { error } = await supabase.from("transactions").delete().eq("id", id);
+    if (error) {
+      toast.error(error.message);
+      if (prev) setTransactions((xs) => [prev, ...xs].sort(sortTx));
+      return;
+    }
+    if (prev) {
+      toast("Transaction deleted", {
+        action: {
+          label: "Undo",
+          onClick: async () => {
+            const { id: _id, created_at: _c, ...rest } = prev;
+            void _id; void _c;
+            const { data } = await supabase.from("transactions").insert(rest).select().single();
+            if (data) setTransactions((xs) => [normTx(data as Transaction), ...xs].sort(sortTx));
+          },
+        },
+      });
+    }
+  }, [supabase]);
+
+  const saveAccount = React.useCallback<Store["saveAccount"]>(async (a) => {
+    const q = a.id ? supabase.from("accounts").update(a).eq("id", a.id) : supabase.from("accounts").insert(a);
+    const { data, error } = await q.select().single();
+    if (error) {
+      toast.error(error.message);
+      return null;
+    }
+    const row = normAcc(data as Account);
+    setAccounts((xs) => (a.id ? xs.map((x) => (x.id === a.id ? row : x)) : [...xs, row]));
+    return row;
+  }, [supabase]);
+
+  const deleteAccount = React.useCallback<Store["deleteAccount"]>(async (id) => {
+    const { error } = await supabase.from("accounts").delete().eq("id", id);
+    if (error) {
+      if (error.code === "23503") {
+        await supabase.from("accounts").update({ archived: true }).eq("id", id);
+        setAccounts((xs) => xs.map((x) => (x.id === id ? { ...x, archived: true } : x)));
+        toast("Account has transactions, so it was archived instead.");
+      } else toast.error(error.message);
+      return;
+    }
+    setAccounts((xs) => xs.filter((x) => x.id !== id));
+  }, [supabase]);
+
+  const saveCategory = React.useCallback<Store["saveCategory"]>(async (c) => {
+    const q = c.id ? supabase.from("categories").update(c).eq("id", c.id) : supabase.from("categories").insert(c);
+    const { data, error } = await q.select().single();
+    if (error) {
+      toast.error(error.code === "23505" ? "A category with that name already exists." : error.message);
+      return null;
+    }
+    const row = normCat(data as Category);
+    setCategories((xs) => (c.id ? xs.map((x) => (x.id === c.id ? row : x)) : [...xs, row]));
+    return row;
+  }, [supabase]);
+
+  const deleteCategory = React.useCallback<Store["deleteCategory"]>(async (id) => {
+    const { error } = await supabase.from("categories").delete().eq("id", id);
+    if (error) return void toast.error(error.message);
+    setCategories((xs) => xs.filter((x) => x.id !== id));
+    setTransactions((xs) => xs.map((t) => (t.category_id === id ? { ...t, category_id: null } : t)));
+  }, [supabase]);
+
+  const updateProfile = React.useCallback<Store["updateProfile"]>(async (patch) => {
+    if (!userId) return;
+    const { data, error } = await supabase.from("profiles").update(patch).eq("id", userId).select().single();
+    if (error) return void toast.error(error.message);
+    setProfile(normProfile(data as Profile));
+  }, [supabase, userId]);
+
+  const saveGoal = React.useCallback<Store["saveGoal"]>(async (g) => {
+    const q = g.id ? supabase.from("savings_goals").update(g).eq("id", g.id) : supabase.from("savings_goals").insert(g);
+    const { data, error } = await q.select().single();
+    if (error) return void toast.error(error.message);
+    const row = normGoal(data as SavingsGoal);
+    setGoals((xs) => (g.id ? xs.map((x) => (x.id === g.id ? row : x)) : [...xs, row]));
+  }, [supabase]);
+
+  const deleteGoal = React.useCallback<Store["deleteGoal"]>(async (id) => {
+    const { error } = await supabase.from("savings_goals").delete().eq("id", id);
+    if (error) return void toast.error(error.message);
+    setGoals((xs) => xs.filter((x) => x.id !== id));
+  }, [supabase]);
+
+  const openComposer = React.useCallback<Store["openComposer"]>((opts) => {
+    setComposer({ open: true, editing: opts?.editing ?? null, prefill: opts?.prefill ?? null });
+  }, []);
+  const closeComposer = React.useCallback(() => setComposer((c) => ({ ...c, open: false })), []);
+
+  const value: Store = {
+    ready, userId, email, profile, accounts, categories, transactions, goals, refresh,
+    addTransaction, addTransactions, updateTransaction, deleteTransaction, saveAccount, deleteAccount, saveCategory, deleteCategory,
+    updateProfile, saveGoal, deleteGoal, composer, openComposer, closeComposer,
+  };
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
