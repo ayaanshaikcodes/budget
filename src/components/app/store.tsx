@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import type { Account, Category, NewTransaction, Profile, SavingsGoal, Transaction } from "@/lib/types";
 import { limitStatus, spendByCategory } from "@/lib/finance";
-import { monthKey, money, todayHK } from "@/lib/utils";
+import { monthKey, money, setMoneyConfig, today } from "@/lib/utils";
+import { regionByCode } from "@/lib/regions";
 
 type Store = {
   ready: boolean;
@@ -48,7 +49,12 @@ const num = <T extends object>(row: T, keys: (keyof T)[]) => {
 const normTx = (t: Transaction) => num(t, ["amount"]);
 const normAcc = (a: Account) => num(a, ["opening_balance"]);
 const normCat = (c: Category) => num(c, ["monthly_limit"]);
-const normProfile = (p: Profile) => num(p, ["monthly_budget", "monthly_income", "savings_goal_monthly"]);
+const normProfile = (p: Profile) => {
+  const r = num(p, ["monthly_budget", "monthly_income", "savings_goal_monthly"]);
+  // apply the user's currency / time zone before anything renders with it
+  setMoneyConfig({ currency: r.currency, timezone: r.timezone, locale: regionByCode(r.region)?.locale ?? "en" });
+  return r;
+};
 const normGoal = (g: SavingsGoal) => num(g, ["target_amount", "saved_amount"]);
 const sortTx = (a: Transaction, b: Transaction) => (a.date === b.date ? b.created_at.localeCompare(a.created_at) : b.date.localeCompare(a.date));
 
@@ -116,7 +122,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [refresh]);
 
   const checkLimit = React.useCallback((t: Transaction, before: Transaction[]) => {
-    if (t.type !== "expense" || !t.category_id || monthKey(t.date) !== monthKey(todayHK())) return;
+    if (t.type !== "expense" || !t.category_id || monthKey(t.date) !== monthKey(today())) return;
     const cats = catRef.current;
     const ym = monthKey(t.date);
     const range = { start: ym + "-01", end: ym + "-31" };

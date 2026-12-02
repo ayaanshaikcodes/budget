@@ -9,6 +9,8 @@ import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/misc";
+import { Select } from "@/components/ui/input";
+import { REGIONS, guessRegion } from "@/lib/regions";
 
 type Mode = "login" | "signup" | "reset";
 
@@ -19,6 +21,11 @@ export function AuthForm() {
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [name, setName] = React.useState("");
+  const [region, setRegion] = React.useState("HK");
+  React.useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser time zone is only known after mount
+    setRegion(guessRegion().code);
+  }, []);
   const [busy, setBusy] = React.useState(false);
   const [sent, setSent] = React.useState<string | null>(null);
   const supabase = createClient();
@@ -43,7 +50,7 @@ export function AuthForm() {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: `${origin}/auth/confirm?next=/app`, data: { display_name: name || undefined } },
+          options: { emailRedirectTo: `${origin}/auth/confirm?next=/app`, data: { display_name: name || undefined, region } },
         });
         if (error) throw error;
         if (data.session) {
@@ -86,6 +93,15 @@ export function AuthForm() {
             <form onSubmit={submit} className="mt-5 space-y-4">
               {mode === "signup" && (
                 <div className="space-y-1.5"><Label htmlFor="name">Name</Label><Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ayaan" autoComplete="given-name" /></div>
+              )}
+              {mode === "signup" && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="region">Main region</Label>
+                  <Select id="region" value={region} onChange={(e) => setRegion(e.target.value)}>
+                    {REGIONS.map((r) => <option key={r.code} value={r.code}>{r.flag} {r.name} · {r.currency}</option>)}
+                  </Select>
+                  <p className="text-xs text-muted-foreground">Sets your currency and time zone. You can change it any time.</p>
+                </div>
               )}
               <div className="space-y-1.5"><Label htmlFor="email">Email</Label><Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" /></div>
               {mode !== "reset" && (

@@ -2,8 +2,9 @@
 
 **Know where your money goes. Decide where it should go.**
 
-A minimalist, mobile-first personal finance PWA built for Hong Kong: HKD, Asia/Hong_Kong time,
-Octopus, HSBC accounts, FPS and cash, with Apple Wallet auto-logging via iPhone Shortcuts.
+A minimalist, mobile-first personal finance PWA for any currency. Each user picks a main region
+(e.g. Hong Kong, UK, Singapore, India, US…), which sets their currency, time zone and number format. All three can be changed separately later.
+Apple Wallet auto-logging works via iPhone Shortcuts.
 
 Stack: Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 + shadcn/ui-style components · Supabase (Auth + Postgres + RLS) · Vercel (hosting + cron) · Web Push.
 
@@ -14,7 +15,8 @@ Stack: Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 + shadcn/ui-style 
 - **Budgets & insights**: overall and per-category monthly limits with warnings at 80% and alerts at 100%. Also flags categories running hot vs. your 3-month average, repeat small purchases, recurring subscriptions, and pace to budget. Includes a monthly summary vs. last month, a monthly savings goal, and named savings goals.
 - **Accounts**: balances (opening balance + logged activity), with per-account activity.
 - **CSV import**: works with HSBC or any bank. Auto-detects columns (signed amount or withdrawal/deposit columns) and date format, tidies merchant names, suggests categories, and flags and skips duplicates. You review before anything is saved.
-- **Notifications** (Web Push): 9 PM nightly check-in, Sunday weekly summary, monthly report on the 1st, and budget limit alerts.
+- **Regions & currencies**: 21 regions and 35+ currencies. New accounts get region-appropriate defaults: Octopus/HSBC/FPS for Hong Kong, and generic bank/debit/credit/savings/cash elsewhere.
+- **Notifications** (Web Push): 9 PM nightly check-in in each user's own time zone, Sunday weekly summary, monthly report on the 1st, and budget limit alerts.
 - **Export**: transactions as CSV, full backup as JSON.
 - **PWA**: installable on iPhone (Add to Home Screen), dark/light/auto themes, custom app icon.
 
@@ -42,5 +44,7 @@ Environment variables:
 
 Database schema, RLS policies, the signup seeding trigger and the token- or secret-gated RPCs (`ingest_shortcut`, `cron_digest`) are in `supabase/migrations/`.
 
+Reminders run from a Supabase `pg_cron` job every hour. It calls `/api/cron`, which only notifies users whose local time is 9 PM.
+
 ## Notes on iPhone notifications
-Web Push works on iOS/iPadOS **16.4+ only after the app is added to the Home Screen** and opened from there. The daily job runs once a day via Vercel Cron at 13:00 UTC (9 PM HKT).
+Web Push works on iOS/iPadOS **16.4+ only after the app is added to the Home Screen** and opened from there. Reminders are triggered hourly by Supabase `pg_cron` + `pg_net` and sent at 9 PM in each user's time zone.

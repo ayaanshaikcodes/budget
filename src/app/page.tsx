@@ -30,7 +30,7 @@ export default function Landing() {
         <section className="relative mx-auto grid max-w-6xl items-center gap-14 px-5 pb-20 pt-14 md:grid-cols-[1.1fr_.9fr] md:pt-24">
           <div className="rise">
             <span className="inline-flex items-center gap-2 rounded-full border bg-card/70 px-3 py-1 text-xs text-muted-foreground">
-              <span className="size-1.5 rounded-full bg-accent shadow-[0_0_10px_var(--accent)]" /> Built for Hong Kong · HKD · Octopus · HSBC
+              <span className="size-1.5 rounded-full bg-accent shadow-[0_0_10px_var(--accent)]" /> Any currency · Any bank · Set your home region
             </span>
             <h1 className="mt-6 text-[44px] font-semibold leading-[1.02] tracking-[-0.035em] sm:text-6xl md:text-7xl">
               Know where your money goes.
@@ -38,7 +38,7 @@ export default function Landing() {
               <span className="brand-text">Decide where it should go.</span>
             </h1>
             <p className="mt-6 max-w-lg text-lg text-muted-foreground">
-              Budget is a calm, fast expense tracker. Log a purchase in two taps — or let your iPhone log Apple Pay and Octopus taps for you — then see exactly where your money leaks.
+              Budget is a calm, fast expense tracker. Log a purchase in two taps — or let your iPhone log Apple Pay and transit card taps for you — then see exactly where your money leaks.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Button asChild variant="brand" size="lg"><Link href="/login?mode=signup">Start tracking — free <ArrowRight /></Link></Button>
@@ -52,7 +52,7 @@ export default function Landing() {
         {/* HK STRIP */}
         <section className="border-y bg-card/40">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-8 gap-y-3 px-5 py-6 text-sm text-muted-foreground">
-            {["Octopus", "HSBC One", "Mastercard Debit", "FPS", "Cash", "Apple Pay", "CSV statements"].map((x) => (
+            {["35+ currencies", "Bank accounts", "Debit & credit cards", "Transit cards", "E-wallets", "Cash", "Apple Pay", "CSV statements"].map((x) => (
               <span key={x} className="font-medium tracking-tight">{x}</span>
             ))}
           </div>
@@ -67,7 +67,7 @@ export default function Landing() {
               { I: PieChart, t: "A dashboard that tells the truth", d: "Income, expenses, remaining budget and savings rate at a glance — with spending vs. category limits." },
               { I: BellRing, t: "Limits that speak up", d: "Gentle heads-up at 80%, a firm alert at 100%. Plus a nightly 9 PM nudge to log anything you missed." },
               { I: Sparkles, t: "Insights, not noise", d: "Spots categories running hot, repeat small buys and forgotten subscriptions — and what cutting back would save." },
-              { I: Wallet, t: "Every account, no double counting", d: "Octopus, HSBC accounts, cards and cash. Transfers and card repayments never inflate your spending." },
+              { I: Wallet, t: "Every account, no double counting", d: "Bank accounts, cards, transit cards, e-wallets and cash. Transfers and card repayments never inflate your spending." },
               { I: FileSpreadsheet, t: "Statement import", d: "Drop in an HSBC or any bank CSV. Columns detected, categories suggested, duplicates skipped — you review before import." },
             ].map(({ I, t, d }) => (
               <div key={t} className="group rounded-2xl border bg-card p-6 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/5">
@@ -88,7 +88,7 @@ export default function Landing() {
                 <span className="text-sm font-medium text-accent-2">Auto-tracking</span>
                 <h2 className="mt-2 text-3xl font-semibold tracking-tight">Tap to pay. It&apos;s already logged.</h2>
                 <p className="mt-4 text-muted-foreground">
-                  An iPhone Shortcuts automation runs every time you tap a card or your Octopus in Apple Wallet, and sends the amount and merchant straight into Budget — matched to the right account and category.
+                  An iPhone Shortcuts automation runs every time you tap a card or transit pass in Apple Wallet, and sends the amount and merchant straight into Budget — matched to the right account and category.
                 </p>
               </div>
               <ol className="space-y-4">
@@ -142,10 +142,10 @@ function PhonePreview() {
       <div className="relative rounded-[2.8rem] border-[10px] border-[#0c0c12] bg-[#08080c] p-4 text-[#f4f4f6] shadow-2xl ring-1 ring-white/10">
         <div className="mx-auto mb-4 h-6 w-24 rounded-full bg-black" />
         <p className="text-xs text-white/50">December</p>
-        <p className="text-[28px] font-semibold tracking-tight tabular">HK$4,212<span className="text-white/40">.50</span></p>
-        <p className="text-xs text-white/50">spent · <span className="text-[#5eead4]">HK$3,787 left</span></p>
+        <p className="text-[28px] font-semibold tracking-tight tabular">$4,212<span className="text-white/40">.50</span></p>
+        <p className="text-xs text-white/50">spent · <span className="text-[#5eead4]">$3,787 left</span></p>
         <div className="mt-4 grid grid-cols-2 gap-2">
-          {[["Income", "HK$9,500"], ["Savings rate", "38%"]].map(([a, b]) => (
+          {[["Income", "$9,500"], ["Savings rate", "38%"]].map(([a, b]) => (
             <div key={a} className="rounded-2xl bg-white/[0.06] p-3">
               <p className="text-[10px] uppercase tracking-wide text-white/45">{a}</p>
               <p className="mt-0.5 font-semibold tabular">{b}</p>
@@ -171,7 +171,7 @@ function PhonePreview() {
           })}
         </div>
         <div className="mt-3 rounded-2xl bg-white/[0.06] p-3 text-xs">
-          <div className="flex items-center gap-2"><span className="grid size-6 place-items-center rounded-lg bg-[#f5a623]/20 text-[#f5a623]"><TrainFront className="size-3" /></span><span className="flex-1">MTR · Octopus</span><span className="tabular">−HK$12.90</span></div>
+          <div className="flex items-center gap-2"><span className="grid size-6 place-items-center rounded-lg bg-[#f5a623]/20 text-[#f5a623]"><TrainFront className="size-3" /></span><span className="flex-1">Metro · Transit card</span><span className="tabular">−$12.90</span></div>
         </div>
         <div className="mt-6 flex justify-end">
           <div className="brand-gradient fab-glow grid size-12 place-items-center rounded-full text-2xl font-light text-black">+</div>

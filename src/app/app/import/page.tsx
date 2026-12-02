@@ -193,7 +193,7 @@ export default function ImportPage() {
                   <option value="">Uncategorised</option>
                   {categories.filter((c) => c.type === r.type && !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </Select>
-                <span className={cn("w-20 shrink-0 text-right text-sm tabular", r.type === "income" && "text-success")}>{r.type === "income" ? "+" : "−"}{money(r.amount).replace("HK$", "$")}</span>
+                <span className={cn("w-20 shrink-0 text-right text-sm tabular", r.type === "income" && "text-success")}>{r.type === "income" ? "+" : "−"}{money(r.amount, { short: true })}</span>
               </div>
             ))}
           </CardContent>

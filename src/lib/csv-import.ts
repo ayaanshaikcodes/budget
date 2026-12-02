@@ -47,7 +47,7 @@ export function parseAmount(raw: string | undefined): number | null {
   if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
   if (/\b(DR|D)$/i.test(s)) { neg = true; s = s.replace(/\b(DR|D)$/i, ""); }
   if (/\b(CR|C)$/i.test(s)) s = s.replace(/\b(CR|C)$/i, "");
-  s = s.replace(/HK\$|HKD|\$|,|\s/gi, "");
+  s = s.replace(/[A-Z]{3}|[A-Z]{0,3}[$€£¥₹₩฿₱₫]|,|\s/gi, "");
   if (s.startsWith("-")) { neg = !neg; s = s.slice(1); }
   if (s.startsWith("+")) s = s.slice(1);
   const n = Number(s);

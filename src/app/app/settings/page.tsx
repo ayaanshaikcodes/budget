@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import { toast } from "sonner";
-import { Bell, BellOff, Copy, Download, KeyRound, LogOut, Plus, Smartphone, Trash2, Zap, Tags, User, Palette, ShieldCheck } from "lucide-react";
+import { Bell, BellOff, Copy, Download, Globe, KeyRound, LogOut, Plus, Smartphone, Trash2, Zap, Tags, User, Palette, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useStore } from "@/components/app/store";
 import { PageHeader } from "@/components/app/bits";
@@ -9,12 +9,13 @@ import { CatIcon, ICONS } from "@/components/app/cat-icon";
 import { ThemePicker } from "@/components/theme";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
+import { Input, Label, Select } from "@/components/ui/input";
+import { CURRENCIES, REGIONS, regionByCode, timeZones } from "@/lib/regions";
 import { Segmented, Switch } from "@/components/ui/misc";
 import { Sheet } from "@/components/ui/sheet";
 import { download, toCSV } from "@/lib/export";
 import type { Category } from "@/lib/types";
-import { cn, randomToken, sha256Hex, todayHK } from "@/lib/utils";
+import { cn, currencySymbol, getMoneyConfig, randomToken, sha256Hex, today } from "@/lib/utils";
 
 function Section({ icon, title, desc, children }: { icon: React.ReactNode; title: string; desc?: string; children: React.ReactNode }) {
   return (
@@ -56,11 +57,9 @@ export default function SettingsPage() {
             }}>Update</Button>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-2 text-sm">
-          <div className="rounded-xl bg-muted p-3"><p className="text-xs text-muted-foreground">Currency</p><p className="font-medium">HKD · HK$</p></div>
-          <div className="rounded-xl bg-muted p-3"><p className="text-xs text-muted-foreground">Time zone</p><p className="font-medium">Asia/Hong_Kong</p></div>
-        </div>
       </Section>
+
+      <RegionSettings />
 
       <Section icon={<Palette className="size-4" />} title="Appearance"><ThemePicker /></Section>
 
@@ -70,8 +69,8 @@ export default function SettingsPage() {
 
       <Section icon={<Download className="size-4" />} title="Export your data" desc="Everything you've logged, yours to keep.">
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => download(`budget-transactions-${todayHK()}.csv`, toCSV(transactions, accounts, categories))}><Download /> Transactions (CSV)</Button>
-          <Button variant="outline" onClick={() => download(`budget-backup-${todayHK()}.json`, JSON.stringify({ exported_at: new Date().toISOString(), profile, accounts, categories, goals, transactions }, null, 2), "application/json")}><Download /> Full backup (JSON)</Button>
+          <Button variant="outline" onClick={() => download(`budget-transactions-${today()}.csv`, toCSV(transactions, accounts, categories))}><Download /> Transactions (CSV)</Button>
+          <Button variant="outline" onClick={() => download(`budget-backup-${today()}.json`, JSON.stringify({ exported_at: new Date().toISOString(), profile, accounts, categories, goals, transactions }, null, 2), "application/json")}><Download /> Full backup (JSON)</Button>
         </div>
       </Section>
 
@@ -83,6 +82,59 @@ export default function SettingsPage() {
         <form action="/auth/signout" method="post"><Button variant="outline" className="w-full"><LogOut /> Sign out</Button></form>
       </Section>
     </div>
+  );
+}
+
+/* ---------------- Region & currency ---------------- */
+
+function RegionSettings() {
+  const { profile, updateProfile, transactions } = useStore();
+  const zones = React.useMemo(() => timeZones(), []);
+  if (!profile) return null;
+  const region = regionByCode(profile.region);
+  const currencyName = (c: string) => {
+    try { return new Intl.DisplayNames(["en"], { type: "currency" }).of(c) ?? c; } catch { return c; }
+  };
+  async function changeCurrency(c: string) {
+    if (c === profile!.currency) return;
+    if (transactions.length && !confirm(`Show all amounts in ${c}? Existing amounts keep their numbers — Budget doesn't convert between currencies.`)) return;
+    await updateProfile({ currency: c });
+    toast.success(`Amounts now shown in ${c}`);
+  }
+  return (
+    <Section icon={<Globe className="size-4" />} title="Region & currency" desc="Your main region sets your currency, time zone and number format. Change any of them separately.">
+      <div className="space-y-1">
+        <Label>Main region</Label>
+        <Select
+          value={profile.region}
+          onChange={async (e) => {
+            const r = regionByCode(e.target.value);
+            if (!r) return;
+            if (transactions.length && r.currency !== profile.currency && !confirm(`Switch to ${r.name}? Amounts will show in ${r.currency} — existing numbers aren't converted.`)) return;
+            await updateProfile({ region: r.code, currency: r.currency, timezone: r.timezone });
+            toast.success(`Region set to ${r.name}`);
+          }}
+        >
+          {REGIONS.map((r) => <option key={r.code} value={r.code}>{r.flag} {r.name}</option>)}
+          {!region && <option value={profile.region}>{profile.region}</option>}
+        </Select>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <div className="space-y-1">
+          <Label>Currency</Label>
+          <Select value={profile.currency} onChange={(e) => changeCurrency(e.target.value)}>
+            {[...new Set([profile.currency, ...CURRENCIES])].map((c) => <option key={c} value={c}>{c} · {currencyName(c)}</option>)}
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label>Time zone</Label>
+          <Select value={profile.timezone} onChange={(e) => updateProfile({ timezone: e.target.value })}>
+            {[...new Set([profile.timezone, ...zones])].map((z) => <option key={z} value={z}>{z.replace(/_/g, " ")}</option>)}
+          </Select>
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground">Preview: {currencySymbol()} amounts look like <span className="font-medium text-foreground tabular">{new Intl.NumberFormat(region?.locale ?? "en", { style: "currency", currency: profile.currency }).format(1234.5)}</span></p>
+    </Section>
   );
 }
 
@@ -111,7 +163,7 @@ function AutoTracking() {
   const url = `${origin}/api/shortcut`;
 
   return (
-    <Section icon={<Zap className="size-4" />} title="Auto-tracking with Apple Wallet" desc="Log every Apple Pay or Octopus tap automatically via an iPhone Shortcuts automation.">
+    <Section icon={<Zap className="size-4" />} title="Auto-tracking with Apple Wallet" desc="Log every Apple Pay or transit card tap automatically via an iPhone Shortcuts automation.">
       <div className="space-y-2">
         <Label>Endpoint</Label>
         <div className="flex gap-2"><Input readOnly value={url} className="font-mono text-xs" /><Button variant="outline" size="icon" onClick={() => copy(url)} aria-label="Copy URL"><Copy /></Button></div>
@@ -129,7 +181,7 @@ function AutoTracking() {
           {tokens.map((t) => (
             <div key={t.id} className="flex items-center gap-3 px-3 py-2 text-sm">
               <Smartphone className="size-4 text-muted-foreground" />
-              <div className="flex-1"><p>{t.name}</p><p className="text-xs text-muted-foreground">{t.last_used_at ? `Last used ${new Date(t.last_used_at).toLocaleString("en-GB", { timeZone: "Asia/Hong_Kong" })}` : "Not used yet"}</p></div>
+              <div className="flex-1"><p>{t.name}</p><p className="text-xs text-muted-foreground">{t.last_used_at ? `Last used ${new Date(t.last_used_at).toLocaleString("en-GB", { timeZone: getMoneyConfig().timezone })}` : "Not used yet"}</p></div>
               <Button variant="ghost" size="sm" onClick={async () => { await supabase.from("api_tokens").delete().eq("id", t.id); load(); toast("Key revoked"); }}>Revoke</Button>
             </div>
           ))}
@@ -140,7 +192,7 @@ function AutoTracking() {
         <ol className="mt-3 list-decimal space-y-1 pl-5 text-muted-foreground">
           <li>Create a key above and copy it.</li>
           <li>Open <b>Shortcuts</b> → <b>Automation</b> → <b>+</b> → <b>Wallet</b> (called <b>Transaction</b> on iOS 17–18).</li>
-          <li>Choose your cards — e.g. <b>Octopus</b> and <b>HSBC Mastercard</b> — and set it to <b>Run Immediately</b>. Tap Next → <b>New Blank Automation</b>.</li>
+          <li>Choose your cards — e.g. your debit card and transit card — and set it to <b>Run Immediately</b>. Tap Next → <b>New Blank Automation</b>.</li>
           <li>Add the action <b>Get Contents of URL</b>. Paste the endpoint above. Tap ▸ to expand: Method <b>POST</b>.</li>
           <li>Headers → add <code>Authorization</code> with value <code>Bearer YOUR_KEY</code>.</li>
           <li>Request Body <b>JSON</b> → add three Text fields: <code>amount</code> = Shortcut Input › <b>Amount</b>, <code>merchant</code> = Shortcut Input › <b>Merchant</b>, <code>card</code> = Shortcut Input › <b>Card</b>.</li>
@@ -303,7 +355,7 @@ function Categories({ categories }: { categories: Category[] }) {
           </div>
           {(cur?.type ?? type) === "expense" && (
             <>
-              <div className="space-y-1"><Label>Monthly limit (HK$)</Label><Input inputMode="decimal" value={f.limit} onChange={(e) => setF({ ...f, limit: e.target.value })} placeholder="No limit" /></div>
+              <div className="space-y-1"><Label>Monthly limit ({currencySymbol()})</Label><Input inputMode="decimal" value={f.limit} onChange={(e) => setF({ ...f, limit: e.target.value })} placeholder="No limit" /></div>
               <label className="flex items-center gap-3 text-sm"><Switch checked={f.essential} onChange={(v) => setF({ ...f, essential: v })} /> Essential (rent, transport, tuition…)</label>
             </>
           )}

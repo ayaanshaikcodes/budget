@@ -9,7 +9,7 @@ import { Input, Label, Textarea } from "@/components/ui/input";
 import { Chip, Segmented } from "@/components/ui/misc";
 import { frequent, suggestCategory } from "@/lib/finance";
 import type { NewTransaction, Transaction, TxType } from "@/lib/types";
-import { addDays, cn, money, todayHK } from "@/lib/utils";
+import { addDays, cn, currencySymbol, money, today as getToday } from "@/lib/utils";
 
 const LAST_ACC = "budget:lastAccount";
 
@@ -43,7 +43,7 @@ function ComposerForm() {
   const [catTouched, setCatTouched] = React.useState(!!seed.category_id);
   const [accountId, setAccountId] = React.useState(defaultAccount);
   const [toAccountId, setToAccountId] = React.useState<string | null>(seed.to_account_id ?? null);
-  const [date, setDate] = React.useState(seed.date ?? todayHK());
+  const [date, setDate] = React.useState(seed.date ?? getToday());
   const [tags, setTags] = React.useState<string[]>(seed.tags ?? []);
   const [tagDraft, setTagDraft] = React.useState("");
   const [notes, setNotes] = React.useState(seed.notes ?? "");
@@ -158,7 +158,7 @@ function ComposerForm() {
     } else closeComposer();
   }
 
-  const today = todayHK();
+  const today = getToday();
   const yesterday = addDays(today, -1);
 
   return (
@@ -182,7 +182,7 @@ function ComposerForm() {
 
       {/* Amount */}
       <div className="flex items-baseline justify-center gap-1 py-2">
-        <span className="text-2xl font-medium text-muted-foreground">HK$</span>
+        <span className="text-2xl font-medium text-muted-foreground">{currencySymbol()}</span>
         <input
           ref={amountRef}
           inputMode="decimal"
@@ -209,7 +209,7 @@ function ComposerForm() {
                 <Chip key={t.id} onClick={() => applyRecent(t)} className="pl-1.5">
                   {c ? <CatIcon icon={c.icon} color={c.color} size="sm" className="size-5 rounded-md [&_svg]:size-3" /> : null}
                   <span className="max-w-[120px] truncate">{t.description}</span>
-                  <span className="text-muted-foreground tabular">{money(t.amount, { compact: true }).replace("HK$", "$")}</span>
+                  <span className="text-muted-foreground tabular">{money(t.amount, { compact: true, short: true })}</span>
                 </Chip>
               );
             })}
@@ -256,7 +256,7 @@ function ComposerForm() {
         <div>
           <Label>To</Label>
           <AccountChips accounts={orderedAccounts.filter((a) => a.id !== accountId)} value={toAccountId ?? ""} onChange={setToAccountId} />
-          <p className="mt-2 text-xs text-muted-foreground">Transfers (Octopus top-ups, card repayments, moving to savings) don&apos;t count as spending.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Transfers (transit card top-ups, card repayments, moving to savings) don&apos;t count as spending.</p>
         </div>
       )}
 
@@ -306,7 +306,7 @@ function ComposerForm() {
             <Button type="button" variant="outline" size="icon" className="size-12" aria-label="Duplicate" title="Duplicate as new" onClick={() => {
               const { id: _i, created_at: _c, source: _s, import_hash: _h, ...rest } = editing;
               void _i; void _c; void _s; void _h;
-              openComposer({ prefill: { ...rest, date: todayHK() } });
+              openComposer({ prefill: { ...rest, date: getToday() } });
             }}>
               <Copy />
             </Button>

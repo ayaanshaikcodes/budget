@@ -76,7 +76,7 @@ export default function AccountsPage() {
         })}
       </div>
       <p className="text-xs text-muted-foreground">
-        Indented items (like your debit card or FPS) are payment methods that draw from the account above, so they never double-count. Octopus top-ups and credit card repayments should be logged as <b>transfers</b>.
+        Indented items (like a debit card or bank transfer service) are payment methods that draw from the account above, so they never double-count. Transit or e-wallet top-ups and credit card repayments should be logged as <b>transfers</b>.
       </p>
 
       {sel && (
@@ -150,7 +150,7 @@ function AccountSheet({ editing, onClose }: { editing: Account | "new" | null; o
             <option value="">— Its own balance —</option>
             {parents.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </Select>
-          <p className="text-xs text-muted-foreground">For a debit card or FPS, pick the bank account it pays from.</p>
+          <p className="text-xs text-muted-foreground">For a debit card or a transfer service, pick the bank account it pays from.</p>
         </div>
         <div className="space-y-1">
           <Label>Shortcut aliases</Label>

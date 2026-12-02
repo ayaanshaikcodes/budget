@@ -7,7 +7,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "Budget — Know where your money goes", template: "%s · Budget" },
-  description: "Know where your money goes. Decide where it should go. A minimalist expense tracker built for Hong Kong — Octopus, HSBC, cash and more.",
+  description: "Know where your money goes. Decide where it should go. A minimalist expense tracker for any currency — every account, card and wallet in one place.",
   applicationName: "Budget",
   appleWebApp: { capable: true, title: "Budget", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },

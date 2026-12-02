@@ -1,10 +1,10 @@
 import type { Account, Category, Profile, Transaction } from "./types";
-import { addDays, daysInMonth, monthKey, shiftMonth, todayHK, weekStart } from "./utils";
+import { addDays, daysInMonth, money, monthKey, shiftMonth, today as getToday, weekStart } from "./utils";
 
 export type Period = { kind: "week" | "month"; start: string; end: string; label: string };
 
 export function currentPeriod(kind: "week" | "month", offset = 0): Period {
-  const today = todayHK();
+  const today = getToday();
   if (kind === "month") {
     const ym = shiftMonth(monthKey(today), offset);
     const start = ym + "-01";
@@ -63,7 +63,7 @@ export function limitStatus(spent: number, limit: number | null): LimitStatus {
 /** Daily cumulative spend for the month vs an even pace line. */
 export function monthlyPace(txs: Transaction[], ym: string, budget: number) {
   const days = daysInMonth(ym);
-  const today = todayHK();
+  const today = getToday();
   const daily = new Array(days).fill(0);
   for (const t of txs) if (t.type === "expense" && monthKey(t.date) === ym) daily[Number(t.date.slice(8, 10)) - 1] += Number(t.amount);
   let cum = 0;
@@ -75,7 +75,7 @@ export function monthlyPace(txs: Transaction[], ym: string, budget: number) {
 }
 
 export function monthHistory(txs: Transaction[], months = 6) {
-  const now = monthKey(todayHK());
+  const now = monthKey(getToday());
   return Array.from({ length: months }, (_, i) => {
     const ym = shiftMonth(now, i - months + 1);
     const m = txs.filter((t) => monthKey(t.date) === ym);
@@ -169,8 +169,8 @@ export type Insight = { id: string; tone: "warn" | "danger" | "info" | "good"; t
 
 export function buildInsights(txs: Transaction[], categories: Category[], profile: Profile | null): Insight[] {
   const out: Insight[] = [];
-  const now = monthKey(todayHK());
-  const today = todayHK();
+  const now = monthKey(getToday());
+  const today = getToday();
   const dayOfMonth = Number(today.slice(8, 10));
   const dim = daysInMonth(now);
   const catById = new Map(categories.map((c) => [c.id, c]));
@@ -243,5 +243,5 @@ export function buildInsights(txs: Transaction[], categories: Category[], profil
 }
 
 function fmt(n: number) {
-  return new Intl.NumberFormat("en-HK", { style: "currency", currency: "HKD", maximumFractionDigits: 0 }).format(n);
+  return money(n, { compact: true });
 }

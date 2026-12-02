@@ -4,6 +4,9 @@ import { sendPush, type PushPayload, type Sub } from "@/lib/push";
 
 type Row = {
   user_id: string;
+  currency: string;
+  dow: number;
+  dom: number;
   notify_daily: boolean; notify_weekly: boolean; notify_monthly: boolean; notify_budget: boolean;
   today_count: number; today_spend: number; week_spend: number; prev_week_spend: number;
   month_spend: number; last_month_spend: number; last_month_income: number;
@@ -11,9 +14,21 @@ type Row = {
   subs: Sub[] | null;
 };
 
-const hk = (n: number) => "HK$" + Math.round(Number(n)).toLocaleString("en-HK");
+function formatter(currency: string) {
+  let f: Intl.NumberFormat;
+  try {
+    f = new Intl.NumberFormat("en", { style: "currency", currency: currency || "HKD", maximumFractionDigits: 0, minimumFractionDigits: 0 });
+  } catch {
+    f = new Intl.NumberFormat("en", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  }
+  return (n: number) => f.format(Math.round(Number(n)));
+}
 
-/** Runs daily at 13:00 UTC (9 PM Hong Kong) via Vercel Cron. */
+/**
+ * Called every hour by a Supabase pg_cron job. Only users whose local time is
+ * 9 PM right now are returned by `cron_digest`, so everyone gets the nightly
+ * check-in at 9 PM in their own time zone.
+ */
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
@@ -22,18 +37,20 @@ export async function GET(req: NextRequest) {
   const supabase = createAnonClient();
   const { data, error } = await supabase.rpc("cron_digest", { p_secret: secret });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  const { dow, dom, users } = data as { dow: number; dom: number; users: Row[] };
+  const { users } = data as { users: Row[] };
 
   let sent = 0;
   for (const u of users) {
     if (!u.subs?.length) continue;
+    const hk = formatter(u.currency);
+    const { dow, dom } = u;
     const msgs: PushPayload[] = [];
     if (u.notify_daily) {
       const over = u.notify_budget ? u.over_limits : [];
       const limitLine = over.length ? ` ⚠️ ${over.map((o) => `${o.name} ${Math.round((o.spent / o.limit) * 100)}%`).join(", ")}.` : "";
       msgs.push(
         Number(u.today_count) === 0
-          ? { title: "Logged today's spending?", body: `Nothing logged yet today. Octopus rides, food, top-ups — takes a few seconds.${limitLine}`, url: "/app?add=1", tag: "daily" }
+          ? { title: "Logged today's spending?", body: `Nothing logged yet today. Commute, food, top-ups — takes a few seconds.${limitLine}`, url: "/app?add=1", tag: "daily" }
           : { title: "Anything else to log?", body: `${hk(u.today_spend)} across ${u.today_count} transaction${Number(u.today_count) === 1 ? "" : "s"} today. Month so far: ${hk(u.month_spend)}.${limitLine}`, url: "/app?add=1", tag: "daily" },
       );
     } else if (u.notify_budget && u.over_limits.length) {

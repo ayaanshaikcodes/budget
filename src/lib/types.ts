@@ -4,6 +4,7 @@ export type AccountKind = "bank" | "savings" | "debit_card" | "credit_card" | "c
 export interface Profile {
   id: string;
   display_name: string | null;
+  region: string;
   currency: string;
   timezone: string;
   monthly_budget: number | null;

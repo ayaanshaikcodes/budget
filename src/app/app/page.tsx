@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress, Segmented, Empty } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { buildInsights, currentPeriod, limitStatus, monthHistory, monthlyPace, spendByCategory, stats } from "@/lib/finance";
-import { addDays, cn, money, monthLabel, prettyDate, todayHK } from "@/lib/utils";
+import { addDays, cn, currentHour, money, monthLabel, prettyDate, today as getToday } from "@/lib/utils";
 
 export default function Dashboard() {
   const { profile, categories, transactions, openComposer } = useStore();
@@ -21,15 +21,15 @@ export default function Dashboard() {
   const prev = currentPeriod(kind, offset - 1);
   const s = stats(transactions, profile, categories, period);
   // compare like-for-like: the same number of elapsed days in the previous period
-  const elapsed = offset === 0 ? Math.round((Date.parse(todayHK()) - Date.parse(period.start)) / 86400000) : 99;
+  const elapsed = offset === 0 ? Math.round((Date.parse(getToday()) - Date.parse(period.start)) / 86400000) : 99;
   const prevCut = { ...prev, end: addDays(prev.start, elapsed) < prev.end ? addDays(prev.start, elapsed) : prev.end };
   const p = stats(transactions, profile, categories, prevCut);
   const rows = spendByCategory(transactions, categories, period).filter((r) => r.spent > 0 || r.limit);
   const insights = offset === 0 ? buildInsights(transactions, categories, profile) : [];
   const recent = transactions.slice(0, 7);
-  const today = todayHK();
+  const today = getToday();
   const loggedToday = transactions.some((t) => t.date === today);
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Hong_Kong", hour: "numeric", hour12: false }).format(new Date()));
+  const hour = currentHour();
   const greeting = hour < 5 ? "Late night" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const name = profile?.display_name?.split(" ")[0];
 
@@ -57,7 +57,7 @@ export default function Dashboard() {
           <PenLine className="size-5 text-accent-2" />
           <div className="flex-1">
             <p className="text-sm font-medium">Nothing logged today yet</p>
-            <p className="text-xs text-muted-foreground">Octopus rides, lunch, that bubble tea? Takes 5 seconds.</p>
+            <p className="text-xs text-muted-foreground">Your commute, lunch, that coffee? Takes 5 seconds.</p>
           </div>
           <ArrowRight className="size-4 text-muted-foreground" />
         </button>

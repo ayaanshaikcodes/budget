@@ -78,7 +78,7 @@ export function TxRow({ t, showDate = false }: { t: Transaction; showDate?: bool
       </div>
       <span className={cn("shrink-0 text-[15px] font-medium tabular", sign > 0 && "text-success", sign === 0 && "text-muted-foreground")}>
         {sign > 0 ? "+" : sign < 0 ? "−" : ""}
-        {money(t.amount).replace("HK$", "$")}
+        {money(t.amount, { short: true })}
       </span>
     </button>
   );
@@ -101,7 +101,7 @@ export function TxGroups({ txs }: { txs: Transaction[] }) {
           <section key={date}>
             <div className="flex items-center justify-between px-2 pb-1 text-xs font-medium text-muted-foreground">
               <span>{prettyDate(date)}</span>
-              {out > 0 && <span className="tabular">−{money(out).replace("HK$", "$")}</span>}
+              {out > 0 && <span className="tabular">−{money(out, { short: true })}</span>}
             </div>
             <div className="rounded-2xl border bg-card p-1">{items.map((t) => <TxRow key={t.id} t={t} />)}</div>
           </section>

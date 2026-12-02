@@ -8,7 +8,7 @@ import { Input, Select } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Chip, Empty } from "@/components/ui/misc";
 import { download, toCSV } from "@/lib/export";
-import { money, monthKey, monthLabel, todayHK } from "@/lib/utils";
+import { money, monthKey, monthLabel, today } from "@/lib/utils";
 
 export default function TransactionsPage() {
   const { transactions, categories, accounts } = useStore();
@@ -19,7 +19,7 @@ export default function TransactionsPage() {
   const [month, setMonth] = React.useState("");
   const [limit, setLimit] = React.useState(80);
 
-  const months = React.useMemo(() => [...new Set([monthKey(todayHK()), ...transactions.map((t) => monthKey(t.date))])].sort().reverse(), [transactions]);
+  const months = React.useMemo(() => [...new Set([monthKey(today()), ...transactions.map((t) => monthKey(t.date))])].sort().reverse(), [transactions]);
 
   const filtered = React.useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -42,7 +42,7 @@ export default function TransactionsPage() {
       <PageHeader title="Activity" subtitle={`${filtered.length} transactions · ${money(spent, { compact: true })} out · ${money(earned, { compact: true })} in`}>
         <div className="flex gap-2">
           <Button asChild variant="outline" size="sm"><Link href="/app/import"><Upload /> Import</Link></Button>
-          <Button variant="outline" size="sm" onClick={() => download(`budget-${todayHK()}.csv`, toCSV(filtered, accounts, categories))}><Download /> Export</Button>
+          <Button variant="outline" size="sm" onClick={() => download(`budget-${today()}.csv`, toCSV(filtered, accounts, categories))}><Download /> Export</Button>
         </div>
       </PageHeader>
 

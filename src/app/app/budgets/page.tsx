@@ -12,7 +12,7 @@ import { Progress, Empty, Switch } from "@/components/ui/misc";
 import { Sheet } from "@/components/ui/sheet";
 import { buildInsights, currentPeriod, limitStatus, spendByCategory, stats } from "@/lib/finance";
 import type { SavingsGoal } from "@/lib/types";
-import { cn, daysInMonth, money, monthLabel, shiftMonth, todayHK } from "@/lib/utils";
+import { cn, currencySymbol, daysInMonth, money, monthLabel, shiftMonth, today } from "@/lib/utils";
 
 function MoneyField({ value, onSave, placeholder, className }: { value: number | null; onSave: (v: number | null) => void; placeholder?: string; className?: string }) {
   const [v, setV] = React.useState(value == null ? "" : String(value));
@@ -25,8 +25,8 @@ function MoneyField({ value, onSave, placeholder, className }: { value: number |
   };
   return (
     <div className={cn("relative", className)}>
-      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">HK$</span>
-      <Input inputMode="decimal" value={v} placeholder={placeholder ?? "No limit"} onChange={(e) => setV(e.target.value.replace(/[^0-9.,]/g, ""))} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} className="h-10 pl-12 tabular" />
+      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">{currencySymbol()}</span>
+      <Input inputMode="decimal" value={v} placeholder={placeholder ?? "No limit"} onChange={(e) => setV(e.target.value.replace(/[^0-9.,]/g, ""))} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} className="h-10 tabular" style={{ paddingLeft: `${currencySymbol().length * 0.6 + 1.4}rem` }} />
     </div>
   );
 }
@@ -40,7 +40,7 @@ export default function BudgetsPage() {
   const ym = month.label;
   const prevYm = shiftMonth(ym, -1);
   const prevRows = spendByCategory(transactions, categories, { start: prevYm + "-01", end: prevYm + "-31" });
-  const day = Number(todayHK().slice(8, 10));
+  const day = Number(today().slice(8, 10));
   const saved = s.income - s.expenses;
   const goal = profile?.savings_goal_monthly ?? null;
   const catLimitTotal = categories.filter((c) => c.type === "expense").reduce((a, c) => a + (c.monthly_limit ?? 0), 0);
@@ -143,7 +143,7 @@ export default function BudgetsPage() {
                   <span className="flex-1 truncate">{r.category.name}</span>
                   <span className="tabular font-medium">{money(r.spent, { compact: true })}</span>
                   <span className={cn("w-20 text-right text-xs tabular", diff > 0 ? "text-danger" : diff < 0 ? "text-success" : "text-muted-foreground")}>
-                    {before ? `${diff > 0 ? "+" : "−"}${money(Math.abs(diff), { compact: true }).replace("HK$", "$")}` : "new"}
+                    {before ? `${diff > 0 ? "+" : "−"}${money(Math.abs(diff), { compact: true, short: true })}` : "new"}
                   </span>
                 </div>
               );
@@ -187,7 +187,7 @@ function Goals({ goals }: { goals: SavingsGoal[] }) {
             let perMonth: number | null = null;
             if (g.target_date) {
               const [ty, tm] = g.target_date.split("-").map(Number);
-              const [cy, cm] = todayHK().split("-").map(Number);
+              const [cy, cm] = today().split("-").map(Number);
               const months = Math.max(1, (ty - cy) * 12 + (tm - cm));
               perMonth = Math.max(0, (g.target_amount - g.saved_amount) / months);
             }
@@ -218,7 +218,7 @@ function Goals({ goals }: { goals: SavingsGoal[] }) {
             <div className="space-y-1"><Label>Name</Label><Input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Exchange semester" /></div>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1"><Label>Target (HK$)</Label><Input required inputMode="decimal" value={form.target} onChange={(e) => setForm({ ...form, target: e.target.value })} /></div>
+            <div className="space-y-1"><Label>Target ({currencySymbol()})</Label><Input required inputMode="decimal" value={form.target} onChange={(e) => setForm({ ...form, target: e.target.value })} /></div>
             <div className="space-y-1"><Label>Saved so far</Label><Input inputMode="decimal" value={form.saved} onChange={(e) => setForm({ ...form, saved: e.target.value })} /></div>
           </div>
           <div className="space-y-1"><Label>Target date (optional)</Label><Input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></div>
