@@ -229,7 +229,18 @@ function AutoTracking() {
           </div>
         </Step>
 
-        <Step n={6} title="Done — test it">
+        <Step n={6} title="Octopus or other transit cards (separate automation)">
+          <p>Apple doesn&apos;t share the fare — or even the card name — for transit taps, so give Octopus its own automation:</p>
+          <ol className="list-decimal space-y-1 pl-4">
+            <li>In the automation above, <b>untick Octopus</b> so it only has your bank cards.</li>
+            <li>New automation → <b>Wallet</b> → tick only <b>Octopus</b> → <b>Run Immediately</b>.</li>
+            <li>Add <b>Get Contents of URL</b> with the same URL, Method POST and header as steps 3–4.</li>
+            <li>Request Body <b>JSON</b>: <code>amount</code> = Shortcut Input › Amount, and <code>card</code> = type the word <b>Octopus</b> (plain text, not a variable).</li>
+          </ol>
+          <p className="text-xs text-muted-foreground">Each Octopus tap then sends you a notification — “Octopus tap — how much was it?” — that opens quick add with Octopus and Transport ready. Make sure notifications are on below.</p>
+        </Step>
+
+        <Step n={7} title="Done — test it">
           <p>Tap <b>Done</b>. Next time you pay or tap your card, it appears in Activity tagged ⚡. Card names are matched to your accounts — if one doesn&apos;t match, add the name as an alias in Accounts.</p>
         </Step>
       </ol>
