@@ -108,15 +108,15 @@
 
 /* ---------- Launch animation ---------- */
 .splash svg * { transform-box: fill-box; }
-.sp-tile  { transform-origin: center; animation: sp-pop .45s cubic-bezier(.2,.9,.25,1.15) both; }
-.sp-spine { transform-origin: bottom; animation: sp-grow-y .38s cubic-bezier(.3,.9,.3,1) .16s both; }
-.sp-top   { transform-origin: left;   animation: sp-grow-x .42s cubic-bezier(.25,.95,.3,1.08) .38s both; }
-.sp-bot   { transform-origin: left;   animation: sp-grow-x .46s cubic-bezier(.25,.95,.3,1.08) .5s both; }
-.sp-coin  { transform-origin: center; animation: sp-drop .5s cubic-bezier(.3,1.5,.5,1) .72s both; }
-.sp-word  { animation: sp-rise .45s cubic-bezier(.2,.8,.2,1) .8s both; }
-.splash-glow { animation: sp-glow 1.4s ease-out both; }
-.splash-leave { animation: sp-out .5s cubic-bezier(.4,0,.2,1) forwards; pointer-events: none; }
-.splash-leave .splash-mark { animation: sp-lift .5s cubic-bezier(.4,0,.2,1) forwards; }
+.sp-tile  { transform-origin: center; animation: sp-pop .26s cubic-bezier(.2,.9,.25,1.15) both; }
+.sp-spine { transform-origin: bottom; animation: sp-grow-y .22s cubic-bezier(.3,.9,.3,1) .08s both; }
+.sp-top   { transform-origin: left;   animation: sp-grow-x .24s cubic-bezier(.25,.95,.3,1.08) .2s both; }
+.sp-bot   { transform-origin: left;   animation: sp-grow-x .26s cubic-bezier(.25,.95,.3,1.08) .27s both; }
+.sp-coin  { transform-origin: center; animation: sp-drop .28s cubic-bezier(.3,1.5,.5,1) .38s both; }
+.sp-word  { animation: sp-rise .25s cubic-bezier(.2,.8,.2,1) .4s both; }
+.splash-glow { animation: sp-glow .7s ease-out both; }
+.splash-leave { animation: sp-out .28s cubic-bezier(.4,0,.2,1) forwards; pointer-events: none; }
+.splash-leave .splash-mark { animation: sp-lift .28s cubic-bezier(.4,0,.2,1) forwards; }
 
 @keyframes sp-pop    { from { opacity: 0; transform: scale(.72) } to { opacity: 1; transform: none } }
 @keyframes sp-grow-y { from { transform: scaleY(0) } to { transform: none } }

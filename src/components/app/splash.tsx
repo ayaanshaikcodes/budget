@@ -2,8 +2,8 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-const MIN_MS = 1150; // let the logo finish building
-const MAX_MS = 4000; // never block the app longer than this
+const MIN_MS = 620; // let the logo finish building
+const MAX_MS = 3000; // never block the app longer than this
 
 /**
  * Launch animation: the Budget mark assembles itself (spine → two bars → coin),
@@ -16,7 +16,7 @@ export function Splash({ ready }: { ready: boolean }) {
 
   React.useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const t1 = setTimeout(() => setMinDone(true), reduce ? 250 : MIN_MS);
+    const t1 = setTimeout(() => setMinDone(true), reduce ? 150 : MIN_MS);
     const t2 = setTimeout(() => setPhase((p) => (p === "show" ? "leave" : p)), MAX_MS);
     return () => { clearTimeout(t1); clearTimeout(t2); };
   }, []);
@@ -30,7 +30,7 @@ export function Splash({ ready }: { ready: boolean }) {
 
   React.useEffect(() => {
     if (phase !== "leave") return;
-    const t = setTimeout(() => setPhase("gone"), 520);
+    const t = setTimeout(() => setPhase("gone"), 300);
     return () => clearTimeout(t);
   }, [phase]);
 
