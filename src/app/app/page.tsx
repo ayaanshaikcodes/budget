@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  AlertTriangle, ArrowRight, ChevronLeft, ChevronRight, CircleAlert, Flame, Gift, PenLine, PiggyBank, TrendingDown, TrendingUp, Wallet,
+  AlertTriangle, ArrowRight, ChevronLeft, ChevronRight, CircleAlert, Flame, PenLine, PiggyBank, TrendingDown, TrendingUp, Wallet,
   Landmark, CreditCard, Banknote, TramFront, CircleEllipsis,
 } from "lucide-react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -150,11 +150,6 @@ export default function Dashboard() {
         <HistoryChart />
       </div>
 
-      <Link href="/app/settings#invite" className="flex items-center gap-3 rounded-2xl border border-dashed p-4 text-sm transition hover:bg-muted/50">
-        <span className="grid size-9 place-items-center rounded-xl bg-accent-2/12 text-accent-2"><Gift className="size-4" /></span>
-        <span className="flex-1"><span className="font-medium">Invite friends</span><span className="block text-xs text-muted-foreground">Saving is easier together — share Budget in one tap.</span></span>
-        <ArrowRight className="size-4 text-muted-foreground" />
-      </Link>
     </div>
   );
 }

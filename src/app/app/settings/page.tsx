@@ -62,7 +62,7 @@ export default function SettingsPage() {
 
       <RegionSettings />
 
-      <div id="invite" className="scroll-mt-24" /><Section icon={<Gift className="size-4" />} title="Invite friends"><InviteFriends name={profile?.display_name?.split(" ")[0]} /></Section>
+      <Section icon={<Gift className="size-4" />} title="Invite friends" desc="Share a link to sign up for Budget."><InviteFriends /></Section>
 
       <Section icon={<Palette className="size-4" />} title="Appearance"><ThemePicker /></Section>
 
@@ -165,45 +165,120 @@ function AutoTracking() {
   const copy = (s: string) => navigator.clipboard.writeText(s).then(() => toast.success("Copied"));
   const url = `${origin}/api/shortcut`;
 
+  const header = fresh ? `Bearer ${fresh}` : "";
+
   return (
-    <Section icon={<Zap className="size-4" />} title="Auto-tracking with Apple Wallet" desc="Log every Apple Pay or transit card tap automatically via an iPhone Shortcuts automation.">
-      <div className="space-y-2">
-        <Label>Endpoint</Label>
-        <div className="flex gap-2"><Input readOnly value={url} className="font-mono text-xs" /><Button variant="outline" size="icon" onClick={() => copy(url)} aria-label="Copy URL"><Copy /></Button></div>
-      </div>
-      {fresh ? (
-        <div className="space-y-2 rounded-xl border border-accent-2/40 bg-accent-2/5 p-3">
-          <p className="text-sm font-medium">Your new key — copy it now, it won&apos;t be shown again.</p>
-          <div className="flex gap-2"><Input readOnly value={fresh} className="font-mono text-xs" /><Button variant="outline" size="icon" onClick={() => copy(fresh)} aria-label="Copy key"><Copy /></Button></div>
-        </div>
-      ) : (
-        <Button variant="brand" onClick={create}><KeyRound /> Create a Shortcut key</Button>
-      )}
-      {tokens.length > 0 && (
-        <div className="divide-y rounded-xl border">
-          {tokens.map((t) => (
-            <div key={t.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-              <Smartphone className="size-4 text-muted-foreground" />
-              <div className="flex-1"><p>{t.name}</p><p className="text-xs text-muted-foreground">{t.last_used_at ? `Last used ${new Date(t.last_used_at).toLocaleString("en-GB", { timeZone: getMoneyConfig().timezone })}` : "Not used yet"}</p></div>
-              <Button variant="ghost" size="sm" onClick={async () => { await supabase.from("api_tokens").delete().eq("id", t.id); load(); toast("Key revoked"); }}>Revoke</Button>
+    <Section icon={<Zap className="size-4" />} title="Auto-tracking with Apple Wallet" desc="Log every Apple Pay or transit card tap automatically with an iPhone Shortcuts automation. Takes about 2 minutes, once.">
+      <ol className="space-y-3">
+        <Step n={1} title="Create your key">
+          {fresh ? (
+            <div className="space-y-2 rounded-xl border border-accent-2/40 bg-accent-2/5 p-3">
+              <p className="text-sm font-medium">Your key is ready. Keep this page open while you set up the Shortcut — it won&apos;t be shown again.</p>
+              <CopyField value={fresh} onCopy={copy} label="Key" />
             </div>
-          ))}
+          ) : (
+            <Button variant="brand" onClick={create}><KeyRound /> Create a Shortcut key</Button>
+          )}
+        </Step>
+
+        <Step n={2} title="Start the automation">
+          <p>Open <b>Shortcuts</b> → <b>Automation</b> → <b>+</b> → <b>Wallet</b> <span className="text-muted-foreground">(called “Transaction” on iOS 17–18)</span>. Pick your cards (e.g. HSBC Mastercard, Octopus), choose <b>Run Immediately</b>, then <b>Next</b> → <b>New Blank Automation</b>.</p>
+        </Step>
+
+        <Step n={3} title="Add “Get Contents of URL”">
+          <p>Search for the action <b>Get Contents of URL</b> and paste this as the URL:</p>
+          <CopyField value={url} onCopy={copy} label="URL" />
+          <p>Tap the <b>›</b> arrow to show more options and set <b>Method</b> to <b>POST</b>.</p>
+        </Step>
+
+        <Step n={4} title="Add the header">
+          <p>Under <b>Headers</b>, tap <b>Add new header</b> and fill in exactly:</p>
+          <FieldTable
+            rows={[
+              { k: "Key", v: "Authorization", copy: "Authorization" },
+              { k: "Text", v: header || "Bearer  + your key (create it in step 1)", copy: header || null, mono: !!header },
+            ]}
+            onCopy={copy}
+          />
+          <p className="text-xs text-muted-foreground">The Text is the word <b>Bearer</b>, one space, then your key starting with <code>bgt_</code>.</p>
+        </Step>
+
+        <Step n={5} title="Add the request body">
+          <p>Set <b>Request Body</b> to <b>JSON</b>, then <b>Add new field</b> → <b>Text</b> three times:</p>
+          <div className="overflow-hidden rounded-xl border text-sm">
+            <div className="grid grid-cols-[1fr_1.4fr] bg-muted/60 px-3 py-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground"><span>Key</span><span>Text (tap, then pick the blue variable)</span></div>
+            {[
+              ["amount", "Shortcut Input › Amount"],
+              ["merchant", "Shortcut Input › Merchant"],
+              ["card", "Shortcut Input › Card"],
+            ].map(([k, v]) => (
+              <div key={k} className="grid grid-cols-[1fr_1.4fr] items-center border-t px-3 py-2">
+                <span className="flex items-center gap-1.5 font-mono">{k}<button type="button" onClick={() => copy(k)} className="text-muted-foreground hover:text-foreground" aria-label={`Copy ${k}`}><Copy className="size-3.5" /></button></span>
+                <span className="text-muted-foreground"><span className="rounded-md bg-accent-2/15 px-1.5 py-0.5 text-accent-2">{v}</span></span>
+              </div>
+            ))}
+          </div>
+        </Step>
+
+        <Step n={6} title="Done — test it">
+          <p>Tap <b>Done</b>. Next time you pay or tap your card, it appears in Activity tagged ⚡. Card names are matched to your accounts — if one doesn&apos;t match, add the name as an alias in Accounts.</p>
+        </Step>
+      </ol>
+
+      {tokens.length > 0 && (
+        <div className="space-y-2">
+          <Label>Your keys</Label>
+          <div className="divide-y rounded-xl border">
+            {tokens.map((t) => (
+              <div key={t.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+                <Smartphone className="size-4 text-muted-foreground" />
+                <div className="flex-1"><p>{t.name}</p><p className="text-xs text-muted-foreground">{t.last_used_at ? `Last used ${new Date(t.last_used_at).toLocaleString("en-GB", { timeZone: getMoneyConfig().timezone })}` : "Not used yet"}</p></div>
+                <Button variant="ghost" size="sm" onClick={async () => { await supabase.from("api_tokens").delete().eq("id", t.id); load(); toast("Key revoked"); }}>Revoke</Button>
+              </div>
+            ))}
+          </div>
+          {!fresh && <Button variant="outline" size="sm" onClick={create}><KeyRound /> Create another key</Button>}
         </div>
       )}
-      <details className="rounded-xl bg-muted/60 p-4 text-sm [&_li]:mt-1.5">
-        <summary className="cursor-pointer font-medium">Set it up on your iPhone (2 minutes)</summary>
-        <ol className="mt-3 list-decimal space-y-1 pl-5 text-muted-foreground">
-          <li>Create a key above and copy it.</li>
-          <li>Open <b>Shortcuts</b> → <b>Automation</b> → <b>+</b> → <b>Wallet</b> (called <b>Transaction</b> on iOS 17–18).</li>
-          <li>Choose your cards — e.g. your debit card and transit card — and set it to <b>Run Immediately</b>. Tap Next → <b>New Blank Automation</b>.</li>
-          <li>Add the action <b>Get Contents of URL</b>. Paste the endpoint above. Tap ▸ to expand: Method <b>POST</b>.</li>
-          <li>Headers → add <code>Authorization</code> with value <code>Bearer YOUR_KEY</code>.</li>
-          <li>Request Body <b>JSON</b> → add three Text fields: <code>amount</code> = Shortcut Input › <b>Amount</b>, <code>merchant</code> = Shortcut Input › <b>Merchant</b>, <code>card</code> = Shortcut Input › <b>Card</b>.</li>
-          <li>Done. Tap to pay — it appears in Budget tagged ⚡ auto. The card name is matched to your accounts (add aliases in Accounts if a name doesn&apos;t match).</li>
-        </ol>
-        <p className="mt-3 text-xs text-muted-foreground">Apple only fires this for taps made with iPhone/Apple Watch, needs mobile data on for Wallet, and occasionally times out — so a quick check before bed still helps.</p>
-      </details>
+      <p className="text-xs text-muted-foreground">Apple only runs this for taps made with iPhone or Apple Watch and it occasionally times out — so the 9 PM check-in still helps catch anything missed.</p>
     </Section>
+  );
+}
+
+function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  return (
+    <li className="flex gap-3">
+      <span className="brand-gradient grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold text-[#0b0b12]">{n}</span>
+      <div className="min-w-0 flex-1 space-y-2 pt-0.5 text-sm">
+        <p className="font-semibold">{title}</p>
+        {children}
+      </div>
+    </li>
+  );
+}
+
+function CopyField({ value, onCopy, label }: { value: string; onCopy: (s: string) => void; label: string }) {
+  return (
+    <div className="flex gap-2">
+      <Input readOnly value={value} className="h-10 font-mono text-xs" onFocus={(e) => e.currentTarget.select()} aria-label={label} />
+      <Button variant="outline" size="icon" onClick={() => onCopy(value)} aria-label={`Copy ${label}`}><Copy /></Button>
+    </div>
+  );
+}
+
+function FieldTable({ rows, onCopy }: { rows: { k: string; v: string; copy: string | null; mono?: boolean }[]; onCopy: (s: string) => void }) {
+  return (
+    <div className="overflow-hidden rounded-xl border text-sm">
+      {rows.map((r, i) => (
+        <div key={r.k} className={cn("grid grid-cols-[44px_1fr_auto] items-center gap-2 px-3 py-2", i > 0 && "border-t")}>
+          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{r.k}</span>
+          <span className={cn("min-w-0", r.copy ? "font-mono text-[13px]" : "text-muted-foreground", r.mono && "break-all text-xs")}>{r.v}</span>
+          {r.copy ? (
+            <Button variant="outline" size="icon" className="size-9" onClick={() => onCopy(r.copy!)} aria-label={`Copy ${r.k}`}><Copy /></Button>
+          ) : <span />}
+        </div>
+      ))}
+    </div>
   );
 }
 
