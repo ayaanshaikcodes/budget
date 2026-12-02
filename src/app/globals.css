@@ -105,3 +105,28 @@
 .theme-switching, .theme-switching *, .theme-switching *::before, .theme-switching *::after {
   transition: none !important;
 }
+
+/* ---------- Launch animation ---------- */
+.splash svg * { transform-box: fill-box; }
+.sp-tile  { transform-origin: center; animation: sp-pop .45s cubic-bezier(.2,.9,.25,1.15) both; }
+.sp-spine { transform-origin: bottom; animation: sp-grow-y .38s cubic-bezier(.3,.9,.3,1) .16s both; }
+.sp-top   { transform-origin: left;   animation: sp-grow-x .42s cubic-bezier(.25,.95,.3,1.08) .38s both; }
+.sp-bot   { transform-origin: left;   animation: sp-grow-x .46s cubic-bezier(.25,.95,.3,1.08) .5s both; }
+.sp-coin  { transform-origin: center; animation: sp-drop .5s cubic-bezier(.3,1.5,.5,1) .72s both; }
+.sp-word  { animation: sp-rise .45s cubic-bezier(.2,.8,.2,1) .8s both; }
+.splash-glow { animation: sp-glow 1.4s ease-out both; }
+.splash-leave { animation: sp-out .5s cubic-bezier(.4,0,.2,1) forwards; pointer-events: none; }
+.splash-leave .splash-mark { animation: sp-lift .5s cubic-bezier(.4,0,.2,1) forwards; }
+
+@keyframes sp-pop    { from { opacity: 0; transform: scale(.72) } to { opacity: 1; transform: none } }
+@keyframes sp-grow-y { from { transform: scaleY(0) } to { transform: none } }
+@keyframes sp-grow-x { from { transform: scaleX(.33) ; opacity: 0 } 30% { opacity: 1 } to { transform: none; opacity: 1 } }
+@keyframes sp-drop   { from { opacity: 0; transform: translateY(-160%) scale(.6) } to { opacity: 1; transform: none } }
+@keyframes sp-rise   { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+@keyframes sp-glow   { from { opacity: 0; transform: translate(-50%, -50%) scale(.6) } to { opacity: 1; transform: translate(-50%, -50%) scale(1) } }
+@keyframes sp-out    { to { opacity: 0; visibility: hidden } }
+@keyframes sp-lift   { to { transform: scale(1.12); opacity: 0 } }
+
+@media (prefers-reduced-motion: reduce) {
+  .splash *, .splash { animation-duration: .01s !important; animation-delay: 0s !important; }
+}

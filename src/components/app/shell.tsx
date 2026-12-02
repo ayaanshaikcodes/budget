@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Home, List, Target, Wallet, Settings, Plus, Upload, LogOut } from "lucide-react";
 import { StoreProvider, useStore } from "./store";
 import { Composer } from "./composer";
+import { Splash } from "./splash";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme";
 import { cn } from "@/lib/utils";
@@ -116,6 +117,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
       </button>
 
       <Composer />
+      <Splash ready={ready} />
     </div>
   );
 }
