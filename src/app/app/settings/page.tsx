@@ -206,7 +206,7 @@ function AutoTracking() {
         <Step n={5} title="Add the request body">
           <p>Set <b>Request Body</b> to <b>JSON</b>, then <b>Add new field</b> → <b>Text</b> three times:</p>
           <div className="overflow-hidden rounded-xl border text-sm">
-            <div className="grid grid-cols-[1fr_1.4fr] bg-muted/60 px-3 py-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground"><span>Key</span><span>Text (tap, then pick the blue variable)</span></div>
+            <div className="grid grid-cols-[1fr_1.4fr] bg-muted/60 px-3 py-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground"><span>Key · copy &amp; paste</span><span>Text · pick, don&apos;t type</span></div>
             {[
               ["amount", "Shortcut Input › Amount"],
               ["merchant", "Shortcut Input › Merchant"],
@@ -217,6 +217,15 @@ function AutoTracking() {
                 <span className="text-muted-foreground"><span className="rounded-md bg-accent-2/15 px-1.5 py-0.5 text-accent-2">{v}</span></span>
               </div>
             ))}
+          </div>
+          <div className="rounded-xl bg-muted/60 p-3 text-xs leading-relaxed text-muted-foreground">
+            <p className="font-medium text-foreground">Why no copy button for the Text?</p>
+            <p className="mt-0.5">These are live values Shortcuts fills in when you pay — pasted words wouldn&apos;t work. For each row:</p>
+            <ol className="mt-1.5 list-decimal space-y-0.5 pl-4">
+              <li>Tap the empty <b>Text</b> box.</li>
+              <li>Above the keyboard, tap <b>Shortcut Input</b>.</li>
+              <li>Tap the blue <b>Shortcut Input</b> bubble that appears and choose <b>Amount</b> (or <b>Merchant</b> / <b>Card</b>).</li>
+            </ol>
           </div>
         </Step>
 
