@@ -22,5 +22,11 @@ export async function GET(request: NextRequest) {
     error = "Missing confirmation code";
   }
   if (error) return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent(error)}`);
-  return NextResponse.redirect(`${origin}${next}`);
+
+  // Google sign-ups: apply the region picked on the form (no-op for existing accounts).
+  const region = request.cookies.get("signup_region")?.value;
+  if (region) await supabase.rpc("apply_signup_region", { p_region: decodeURIComponent(region) });
+  const res = NextResponse.redirect(`${origin}${next}`);
+  if (region) res.cookies.delete("signup_region");
+  return res;
 }
