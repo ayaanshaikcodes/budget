@@ -28,17 +28,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
 function ShellInner({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const { openComposer, ready } = useStore();
+  const { openComposer, ready, accounts, categories } = useStore();
 
   React.useEffect(() => {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }, []);
+
+  // ?add=1 opens quick add; ?card=…&merchant=… (from a Wallet tap without an amount) prefills it
+  const handledAdd = React.useRef(false);
+  React.useEffect(() => {
+    if (handledAdd.current || !ready) return;
     const url = new URL(window.location.href);
-    if (url.searchParams.get("add") === "1") {
-      openComposer();
-      url.searchParams.delete("add");
-      history.replaceState(null, "", url.pathname + url.search);
-    }
-  }, [openComposer]);
+    if (url.searchParams.get("add") !== "1") return;
+    handledAdd.current = true;
+    const card = (url.searchParams.get("card") ?? "").toLowerCase();
+    const merchant = url.searchParams.get("merchant") ?? "";
+    const acc = card
+      ? accounts.find((a) => !a.archived && (a.name.toLowerCase() === card || card.includes(a.name.toLowerCase()) || a.name.toLowerCase().includes(card) || a.aliases.some((al) => card.includes(al.toLowerCase()))))
+      : undefined;
+    const transit = /(octopus|八達通|mtr|bus|transit|metro|ferry|tram)/i.test(`${card} ${merchant}`);
+    const cat = transit ? categories.find((c) => c.type === "expense" && c.name === "Transport") : undefined;
+    openComposer(card || merchant ? { prefill: { type: "expense", account_id: acc?.id, category_id: cat?.id ?? null, description: merchant || (acc?.name ?? "") } } : undefined);
+    ["add", "card", "merchant"].forEach((k) => url.searchParams.delete(k));
+    history.replaceState(null, "", url.pathname + url.search);
+  }, [ready, accounts, categories, openComposer]);
 
   // keyboard shortcut: "n" for new
   React.useEffect(() => {

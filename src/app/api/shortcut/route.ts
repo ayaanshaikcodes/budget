@@ -1,6 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAnonClient } from "@/lib/supabase/server";
 import { parseAmount } from "@/lib/csv-import";
+import { sendPush, type Sub } from "@/lib/push";
+
+/** Read amounts like "HK$12.90", "-12.90", "港幣12.90", "１２.９０" or "12,90". */
+function readAmount(raw: unknown): number | null {
+  if (raw == null) return null;
+  let s = String(raw).trim().replace(/[０-９．，－]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
+  const direct = parseAmount(s);
+  if (direct !== null) return direct;
+  s = s.replace(/[^\d.,\-()]/g, "");
+  if (/^\d+,\d{1,2}$/.test(s)) s = s.replace(",", "."); // European decimal comma
+  return parseAmount(s);
+}
 
 /**
  * Receives a transaction from an iPhone Shortcuts "Wallet/Transaction" automation.
@@ -26,14 +38,37 @@ export async function POST(req: NextRequest) {
   if (!token) return NextResponse.json({ ok: false, error: "Missing key" }, { status: 401 });
 
   const supabase = createAnonClient();
-  const signed = parseAmount(String(body.amount ?? ""));
+  const merchant = String(body.merchant ?? body.name ?? "").trim().slice(0, 120);
+  const card = String(body.card ?? body.account ?? "").trim().slice(0, 120);
+  const signed = readAmount(body.amount);
 
-  // No amount = a manual test run from the Shortcuts editor: just confirm the key works.
+  // Diagnostics (never the key): what fields Wallet actually sent.
+  console.log("[shortcut]", JSON.stringify({ fields: Object.keys(body), amountRaw: String(body.amount ?? "").slice(0, 40), parsed: signed, card, merchant: merchant.slice(0, 40) }));
+
   if (signed === null || signed === 0) {
     const { data } = await supabase.rpc("check_shortcut_token", { p_token: token });
-    if (!(data as { valid?: boolean } | null)?.valid) {
+    const check = data as { valid?: boolean; subs?: Sub[] } | null;
+    if (!check?.valid) {
       return NextResponse.json({ ok: false, error: "Invalid key. Create a new one in Budget → Settings → Auto-tracking." }, { status: 401 });
     }
+    // A real tap (it names a card or merchant) but Wallet didn't include the amount — e.g. Octopus
+    // transit, where the fare isn't known at tap time. Ask the user to fill it in with one tap.
+    if (card || merchant) {
+      const label = card || merchant;
+      const params = new URLSearchParams({ add: "1", card, merchant });
+      let notified = 0;
+      if (check.subs?.length) {
+        await sendPush(check.subs, {
+          title: `${label} tap — how much was it?`,
+          body: "Wallet didn't share the amount. Tap to add it in a few seconds.",
+          url: `/app?${params.toString()}`,
+          tag: "shortcut-missing-amount",
+        });
+        notified = check.subs.length;
+      }
+      return NextResponse.json({ ok: true, logged: false, reason: "missing_amount", notified, message: `Got your ${label} tap, but Wallet didn't include the amount.` });
+    }
+    // Nothing at all = a manual test run from the Shortcuts editor.
     return NextResponse.json({
       ok: true,
       test: true,
@@ -46,8 +81,8 @@ export async function POST(req: NextRequest) {
   const { data, error } = await supabase.rpc("ingest_shortcut", {
     p_token: token,
     p_amount: Math.abs(signed),
-    p_merchant: String(body.merchant ?? body.name ?? "").slice(0, 120),
-    p_card: String(body.card ?? body.account ?? "").slice(0, 120),
+    p_merchant: merchant,
+    p_card: card,
     p_type: type,
   });
   if (error) {
