@@ -106,26 +106,26 @@
   transition: none !important;
 }
 
-/* ---------- Launch animation ---------- */
-.splash svg * { transform-box: fill-box; }
-.sp-tile  { transform-origin: center; animation: sp-pop .26s cubic-bezier(.2,.9,.25,1.15) both; }
-.sp-spine { transform-origin: bottom; animation: sp-grow-y .22s cubic-bezier(.3,.9,.3,1) .08s both; }
-.sp-top   { transform-origin: left;   animation: sp-grow-x .24s cubic-bezier(.25,.95,.3,1.08) .2s both; }
-.sp-bot   { transform-origin: left;   animation: sp-grow-x .26s cubic-bezier(.25,.95,.3,1.08) .27s both; }
-.sp-coin  { transform-origin: center; animation: sp-drop .28s cubic-bezier(.3,1.5,.5,1) .38s both; }
-.sp-word  { animation: sp-rise .25s cubic-bezier(.2,.8,.2,1) .4s both; }
-.splash-glow { animation: sp-glow .7s ease-out both; }
-.splash-leave { animation: sp-out .28s cubic-bezier(.4,0,.2,1) forwards; pointer-events: none; }
-.splash-leave .splash-mark { animation: sp-lift .28s cubic-bezier(.4,0,.2,1) forwards; }
+/* ---------- Launch animation (transform/opacity only, GPU-composited) ---------- */
+.splash { --ease: cubic-bezier(.22,1,.36,1); }
+.splash .sp-tile, .splash .sp-top, .splash .sp-bot, .splash .sp-spine, .splash .sp-coin, .splash .sp-word, .splash .sp-glow, .splash .sp-stage { will-change: transform, opacity; backface-visibility: hidden; }
+.sp-glow  { animation: sp-fade .6s ease-out both; }
+.sp-tile  { animation: sp-pop .3s var(--ease) both; }
+.sp-spine { animation: sp-rise-in .26s var(--ease) .07s both; }
+.sp-top   { animation: sp-slide .3s var(--ease) .17s both; }
+.sp-bot   { animation: sp-slide .32s var(--ease) .23s both; }
+.sp-coin  { animation: sp-drop .34s cubic-bezier(.34,1.4,.64,1) .33s both; }
+.sp-word  { animation: sp-rise-in .3s var(--ease) .36s both; }
+.splash-leave { animation: sp-out .3s ease-in forwards; pointer-events: none; }
+.splash-leave .sp-stage { animation: sp-lift .3s ease-in forwards; }
 
-@keyframes sp-pop    { from { opacity: 0; transform: scale(.72) } to { opacity: 1; transform: none } }
-@keyframes sp-grow-y { from { transform: scaleY(0) } to { transform: none } }
-@keyframes sp-grow-x { from { transform: scaleX(.33) ; opacity: 0 } 30% { opacity: 1 } to { transform: none; opacity: 1 } }
-@keyframes sp-drop   { from { opacity: 0; transform: translateY(-160%) scale(.6) } to { opacity: 1; transform: none } }
-@keyframes sp-rise   { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
-@keyframes sp-glow   { from { opacity: 0; transform: translate(-50%, -50%) scale(.6) } to { opacity: 1; transform: translate(-50%, -50%) scale(1) } }
-@keyframes sp-out    { to { opacity: 0; visibility: hidden } }
-@keyframes sp-lift   { to { transform: scale(1.12); opacity: 0 } }
+@keyframes sp-fade    { from { opacity: 0 } to { opacity: 1 } }
+@keyframes sp-pop     { from { opacity: 0; transform: scale(.86) } to { opacity: 1; transform: none } }
+@keyframes sp-rise-in { from { opacity: 0; transform: translate3d(0, 14px, 0) } to { opacity: 1; transform: none } }
+@keyframes sp-slide   { from { transform: translate3d(-101%, 0, 0) } to { transform: none } }
+@keyframes sp-drop    { from { opacity: 0; transform: translate3d(0, -140%, 0) scale(.5) } to { opacity: 1; transform: none } }
+@keyframes sp-out     { to { opacity: 0; visibility: hidden } }
+@keyframes sp-lift    { to { transform: scale(1.06) } }
 
 @media (prefers-reduced-motion: reduce) {
   .splash *, .splash { animation-duration: .01s !important; animation-delay: 0s !important; }

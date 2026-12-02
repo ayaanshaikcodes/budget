@@ -3,7 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, List, Target, Wallet, Settings, Plus, Upload, LogOut } from "lucide-react";
-import { StoreProvider, useStore } from "./store";
+import { StoreProvider, clearCache, useStore } from "./store";
 import { Composer } from "./composer";
 import { Splash } from "./splash";
 import { Logo } from "@/components/logo";
@@ -71,7 +71,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
           </Link>
         </nav>
         <div className="mt-auto flex items-center justify-between px-1">
-          <form action="/auth/signout" method="post">
+          <form action="/auth/signout" method="post" onSubmit={() => clearCache()}>
             <button className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-muted-foreground hover:text-foreground"><LogOut className="size-4" /> Sign out</button>
           </form>
           <ThemeToggle />

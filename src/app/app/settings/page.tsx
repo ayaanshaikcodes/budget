@@ -3,7 +3,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { Bell, BellOff, Copy, Download, Globe, KeyRound, LogOut, Plus, Smartphone, Trash2, Zap, Tags, User, Palette, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { useStore } from "@/components/app/store";
+import { clearCache, useStore } from "@/components/app/store";
 import { PageHeader } from "@/components/app/bits";
 import { CatIcon, ICONS } from "@/components/app/cat-icon";
 import { ThemePicker } from "@/components/theme";
@@ -79,7 +79,7 @@ export default function SettingsPage() {
           <li>Every table is protected by row-level security — only your account can read or change your records.</li>
           <li>Budget never asks for or stores bank passwords. Imports are files you choose; auto-tracking uses a token you can revoke.</li>
         </ul>
-        <form action="/auth/signout" method="post"><Button variant="outline" className="w-full"><LogOut /> Sign out</Button></form>
+        <form action="/auth/signout" method="post" onSubmit={() => clearCache()}><Button variant="outline" className="w-full"><LogOut /> Sign out</Button></form>
       </Section>
     </div>
   );

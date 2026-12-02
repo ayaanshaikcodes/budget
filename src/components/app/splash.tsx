@@ -2,17 +2,17 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-const MIN_MS = 620; // let the logo finish building
+const MIN_MS = 640; // let the logo finish building
 const MAX_MS = 3000; // never block the app longer than this
 
 /**
- * Launch animation: the Budget mark assembles itself (spine → two bars → coin),
- * the wordmark fades in, then the overlay lifts away once data is ready.
+ * Launch animation. The mark is built from plain divs and only animates
+ * `transform` and `opacity`, so the GPU runs it smoothly even while the app
+ * is busy loading data underneath.
  */
 export function Splash({ ready }: { ready: boolean }) {
   const [phase, setPhase] = React.useState<"show" | "leave" | "gone">("show");
   const [minDone, setMinDone] = React.useState(false);
-  const id = React.useId().replace(/:/g, "");
 
   React.useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -30,38 +30,29 @@ export function Splash({ ready }: { ready: boolean }) {
 
   React.useEffect(() => {
     if (phase !== "leave") return;
-    const t = setTimeout(() => setPhase("gone"), 300);
+    const t = setTimeout(() => setPhase("gone"), 320);
     return () => clearTimeout(t);
   }, [phase]);
 
   if (phase === "gone") return null;
 
   return (
-    <div
-      aria-hidden
-      className={cn(
-        "splash fixed inset-0 z-[100] grid place-items-center bg-background",
-        phase === "leave" && "splash-leave",
-      )}
-    >
-      <div className="pointer-events-none absolute left-1/2 top-1/2 size-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(129,140,248,.22),transparent)] splash-glow" />
-      <div className="relative flex flex-col items-center">
-        <svg viewBox="0 0 1024 1024" className="splash-mark size-24 drop-shadow-[0_12px_40px_rgba(94,234,212,.35)]">
-          <defs>
-            <linearGradient id={`sb-${id}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#16161f" /><stop offset="1" stopColor="#07070b" /></linearGradient>
-            <radialGradient id={`sg-${id}`} cx="0.7" cy="0.25" r="0.75"><stop offset="0" stopColor="#5eead4" stopOpacity="0.28" /><stop offset="1" stopColor="#000" stopOpacity="0" /></radialGradient>
-            <linearGradient id={`st-${id}`} x1="0" x2="1"><stop offset="0" stopColor="#a5f3c8" /><stop offset="1" stopColor="#5eead4" /></linearGradient>
-            <linearGradient id={`sbo-${id}`} x1="0" x2="1"><stop offset="0" stopColor="#818cf8" /><stop offset="1" stopColor="#c084fc" /></linearGradient>
-          </defs>
-          <g className="sp-tile">
-            <rect width="1024" height="1024" rx="230" fill={`url(#sb-${id})`} />
-            <rect width="1024" height="1024" rx="230" fill={`url(#sg-${id})`} />
-          </g>
-          <rect className="sp-top" x="282" y="232" width="388" height="256" rx="128" fill={`url(#st-${id})`} />
-          <rect className="sp-bot" x="282" y="536" width="470" height="256" rx="128" fill={`url(#sbo-${id})`} />
-          <rect className="sp-spine" x="282" y="232" width="128" height="560" rx="64" fill="#f4f4f6" />
-          <circle className="sp-coin" cx="760" cy="360" r="46" fill="#f4f4f6" />
-        </svg>
+    <div aria-hidden className={cn("splash fixed inset-0 z-[100] grid place-items-center bg-background", phase === "leave" && "splash-leave")}>
+      <div className="sp-glow pointer-events-none absolute left-1/2 top-1/2 -ml-[260px] -mt-[260px] size-[520px] rounded-full bg-[radial-gradient(closest-side,rgba(129,140,248,.22),transparent)]" />
+      <div className="sp-stage relative flex flex-col items-center">
+        <div className="sp-tile relative size-24 overflow-hidden rounded-[22.5%] shadow-[0_14px_40px_-8px_rgba(94,234,212,.4)]">
+          <div className="absolute inset-0 bg-[linear-gradient(135deg,#16161f,#07070b)]" />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_25%,rgba(94,234,212,.28),transparent_75%)]" />
+          {/* bars slide out from under the spine */}
+          <div className="absolute overflow-hidden" style={{ left: "27.54%", top: "22.66%", width: "40%", height: "25%" }}>
+            <div className="sp-top h-full w-[94.7%] rounded-full bg-[linear-gradient(90deg,#a5f3c8,#5eead4)]" />
+          </div>
+          <div className="absolute overflow-hidden" style={{ left: "27.54%", top: "52.34%", width: "47%", height: "25%" }}>
+            <div className="sp-bot h-full w-[97.7%] rounded-full bg-[linear-gradient(90deg,#818cf8,#c084fc)]" />
+          </div>
+          <div className="sp-spine absolute rounded-full bg-[#f4f4f6]" style={{ left: "27.54%", top: "22.66%", width: "12.5%", height: "54.69%" }} />
+          <div className="sp-coin absolute rounded-full bg-[#f4f4f6]" style={{ left: "69.73%", top: "30.66%", width: "8.98%", height: "8.98%" }} />
+        </div>
         <span className="sp-word mt-5 text-2xl font-semibold tracking-tight">Budget</span>
       </div>
     </div>

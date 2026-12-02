@@ -58,6 +58,31 @@ const normProfile = (p: Profile) => {
 const normGoal = (g: SavingsGoal) => num(g, ["target_amount", "saved_amount"]);
 const sortTx = (a: Transaction, b: Transaction) => (a.date === b.date ? b.created_at.localeCompare(a.created_at) : b.date.localeCompare(a.date));
 
+type CachedData = { profile: Profile | null; accounts: Account[]; categories: Category[]; goals: SavingsGoal[]; transactions: Transaction[] };
+const CACHE_PREFIX = "budget:cache:v1:";
+
+function readCache(uid: string): CachedData | null {
+  try {
+    const raw = localStorage.getItem(CACHE_PREFIX + uid);
+    return raw ? (JSON.parse(raw) as CachedData) : null;
+  } catch {
+    return null;
+  }
+}
+function writeCache(uid: string, d: CachedData) {
+  try {
+    localStorage.setItem(CACHE_PREFIX + uid, JSON.stringify({ ...d, transactions: d.transactions.slice(0, 3000) }));
+  } catch {
+    /* storage full or unavailable: the app still works, just without instant open */
+  }
+}
+/** Remove every cached copy of financial data from this device (used on sign-out). */
+export function clearCache() {
+  try {
+    Object.keys(localStorage).filter((k) => k.startsWith(CACHE_PREFIX)).forEach((k) => localStorage.removeItem(k));
+  } catch {}
+}
+
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const supabase = React.useMemo(() => createClient(), []);
   const [ready, setReady] = React.useState(false);
@@ -70,6 +95,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [goals, setGoals] = React.useState<SavingsGoal[]>([]);
   const [composer, setComposer] = React.useState<Store["composer"]>({ open: false, editing: null, prefill: null });
 
+  const readyRef = React.useRef(false);
   const txRef = React.useRef(transactions);
   const catRef = React.useRef(categories);
   const profileRef = React.useRef(profile);
@@ -77,43 +103,76 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     txRef.current = transactions;
     catRef.current = categories;
     profileRef.current = profile;
-  }, [transactions, categories, profile]);
+    readyRef.current = ready;
+  }, [transactions, categories, profile, ready]);
 
-  const refresh = React.useCallback(async () => {
-    const { data: u } = await supabase.auth.getUser();
-    if (!u.user) {
-      window.location.assign(window.location.origin + "/login");
-      return;
-    }
-    setUserId(u.user.id);
-    setEmail(u.user.email ?? null);
-    const [p, a, c, g] = await Promise.all([
-      supabase.from("profiles").select("*").eq("id", u.user.id).maybeSingle(),
-      supabase.from("accounts").select("*").order("sort").order("created_at"),
-      supabase.from("categories").select("*").order("sort").order("created_at"),
-      supabase.from("savings_goals").select("*").order("created_at"),
-    ]);
-    const all: Transaction[] = [];
-    for (let from = 0; ; from += 1000) {
-      const { data, error } = await supabase.from("transactions").select("*").order("date", { ascending: false }).order("created_at", { ascending: false }).range(from, from + 999);
-      if (error) {
-        toast.error("Couldn't load transactions: " + error.message);
-        break;
-      }
-      all.push(...(data as Transaction[]));
-      if (!data || data.length < 1000) break;
-    }
-    if (p.error || a.error || c.error) toast.error("Couldn't load your data. Pull to refresh.");
-    setProfile(p.data ? normProfile(p.data as Profile) : null);
-    setAccounts(((a.data as Account[]) ?? []).map(normAcc));
-    setCategories(((c.data as Category[]) ?? []).map(normCat));
-    setGoals(((g.data as SavingsGoal[]) ?? []).map(normGoal));
-    setTransactions(all.map(normTx));
+  const applyData = React.useCallback((d: CachedData) => {
+    setProfile(d.profile ? normProfile(d.profile) : null);
+    setAccounts(d.accounts.map(normAcc));
+    setCategories(d.categories.map(normCat));
+    setGoals(d.goals.map(normGoal));
+    setTransactions(d.transactions.map(normTx));
     setReady(true);
-  }, [supabase]);
+  }, []);
+
+  const loading = React.useRef(false);
+  const refresh = React.useCallback(async () => {
+    if (loading.current) return;
+    loading.current = true;
+    try {
+      // Session is read locally (no network); RLS on every table still enforces access server-side.
+      const { data: sess } = await supabase.auth.getSession();
+      const user = sess.session?.user;
+      if (!user) {
+        clearCache();
+        window.location.assign(window.location.origin + "/login");
+        return;
+      }
+      setUserId(user.id);
+      setEmail(user.email ?? null);
+
+      // Instant open: show the last data this device saw while fresh data loads.
+      if (!readyRef.current) {
+        const cached = readCache(user.id);
+        if (cached) applyData(cached);
+      }
+
+      const txPage = (from: number) =>
+        supabase.from("transactions").select("*").order("date", { ascending: false }).order("created_at", { ascending: false }).range(from, from + 999);
+      const [p, a, c, g, t0] = await Promise.all([
+        supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+        supabase.from("accounts").select("*").order("sort").order("created_at"),
+        supabase.from("categories").select("*").order("sort").order("created_at"),
+        supabase.from("savings_goals").select("*").order("created_at"),
+        txPage(0),
+      ]);
+      if (p.error || a.error || c.error || t0.error) {
+        if (!readyRef.current) toast.error("Couldn't load your data. Check your connection and reopen the app.");
+        else toast.error("Couldn't refresh — showing your last saved data.");
+        setReady(true);
+        return;
+      }
+      const all: Transaction[] = [...((t0.data as Transaction[]) ?? [])];
+      for (let from = 1000; all.length === from; from += 1000) {
+        const { data, error } = await txPage(from);
+        if (error) break;
+        all.push(...(data as Transaction[]));
+      }
+      const fresh: CachedData = {
+        profile: (p.data as Profile) ?? null,
+        accounts: (a.data as Account[]) ?? [],
+        categories: (c.data as Category[]) ?? [],
+        goals: (g.data as SavingsGoal[]) ?? [],
+        transactions: all,
+      };
+      applyData(fresh);
+      writeCache(user.id, fresh);
+    } finally {
+      loading.current = false;
+    }
+  }, [supabase, applyData]);
 
   React.useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial async data load
     refresh();
     // pick up transactions logged by the iPhone Shortcut while the app was in the background
     const onVis = () => document.visibilityState === "visible" && refresh();
@@ -279,6 +338,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (error) return void toast.error(error.message);
     setGoals((xs) => xs.filter((x) => x.id !== id));
   }, [supabase]);
+
+  // keep the on-device copy in step with edits made in this session
+  React.useEffect(() => {
+    if (!ready || !userId) return;
+    const t = setTimeout(() => writeCache(userId, { profile, accounts, categories, goals, transactions }), 400);
+    return () => clearTimeout(t);
+  }, [ready, userId, profile, accounts, categories, goals, transactions]);
 
   const openComposer = React.useCallback<Store["openComposer"]>((opts) => {
     setComposer({ open: true, editing: opts?.editing ?? null, prefill: opts?.prefill ?? null });
