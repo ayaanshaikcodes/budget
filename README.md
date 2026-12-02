@@ -15,7 +15,7 @@ Stack: Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 + shadcn/ui-style 
 - **Budgets & insights**: overall and per-category monthly limits with warnings at 80% and alerts at 100%. Also flags categories running hot vs. your 3-month average, repeat small purchases, recurring subscriptions, and pace to budget. Includes a monthly summary vs. last month, a monthly savings goal, and named savings goals.
 - **Accounts**: balances (opening balance + logged activity), with per-account activity.
 - **CSV import**: works with HSBC or any bank. Auto-detects columns (signed amount or withdrawal/deposit columns) and date format, tidies merchant names, suggests categories, and flags and skips duplicates. You review before anything is saved.
-- **Regions & currencies**: 21 regions and 35+ currencies. New accounts get region-appropriate defaults: Octopus/HSBC/FPS for Hong Kong, and generic bank/debit/credit/savings/cash elsewhere.
+- **Regions & currencies**: 21 regions and 35+ currencies. New accounts get region-appropriate defaults: Octopus, HSBC (with Mastercard Debit and FPS), AlipayHK and cash for Hong Kong, and generic bank/debit/credit/savings/cash elsewhere.
 - **Notifications** (Web Push): 9 PM nightly check-in in each user's own time zone, Sunday weekly summary, monthly report on the 1st, and budget limit alerts.
 - **Export**: transactions as CSV, full backup as JSON.
 - **PWA**: installable on iPhone (Add to Home Screen), dark/light/auto themes, custom app icon.

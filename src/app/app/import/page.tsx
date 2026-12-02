@@ -20,7 +20,7 @@ export default function ImportPage() {
   const { accounts, categories, transactions, addTransactions } = useStore();
   const router = useRouter();
   const active = accounts.filter((a) => !a.archived);
-  const [accountId, setAccountId] = React.useState(active.find((a) => /current/i.test(a.name))?.id ?? active[0]?.id ?? "");
+  const [accountId, setAccountId] = React.useState(active.find((a) => a.kind === "bank")?.id ?? active[0]?.id ?? "");
   const [fileName, setFileName] = React.useState("");
   const [raw, setRaw] = React.useState<string[][] | null>(null);
   const [headerIndex, setHeaderIndex] = React.useState(-1);
