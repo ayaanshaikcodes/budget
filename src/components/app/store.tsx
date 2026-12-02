@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import type { Account, Category, NewTransaction, Profile, SavingsGoal, Transaction } from "@/lib/types";
 import { limitStatus, spendByCategory } from "@/lib/finance";
-import { monthKey, money, setMoneyConfig, today } from "@/lib/utils";
+import { monthKey, money, setAmountsHidden, setMoneyConfig, today } from "@/lib/utils";
 import { regionByCode } from "@/lib/regions";
 
 type Store = {
@@ -28,6 +28,8 @@ type Store = {
   updateProfile: (patch: Partial<Profile>) => Promise<void>;
   saveGoal: (g: Partial<SavingsGoal> & { name: string; target_amount: number }) => Promise<void>;
   deleteGoal: (id: string) => Promise<void>;
+  hideAmounts: boolean;
+  toggleHideAmounts: () => void;
   // composer
   composer: { open: boolean; editing: Transaction | null; prefill: Partial<NewTransaction> | null };
   openComposer: (opts?: { editing?: Transaction; prefill?: Partial<NewTransaction> }) => void;
@@ -93,6 +95,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [categories, setCategories] = React.useState<Category[]>([]);
   const [transactions, setTransactions] = React.useState<Transaction[]>([]);
   const [goals, setGoals] = React.useState<SavingsGoal[]>([]);
+  const [hideAmounts, setHideAmounts] = React.useState(false);
+  React.useEffect(() => {
+    let v = false;
+    try { v = localStorage.getItem("budget:hideAmounts") === "1"; } catch {}
+    setAmountsHidden(v);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- restore the saved preference after hydration
+    setHideAmounts(v);
+  }, []);
+  const toggleHideAmounts = React.useCallback(() => {
+    setHideAmounts((h) => {
+      const v = !h;
+      setAmountsHidden(v); // formatter reads this during the re-render
+      try { localStorage.setItem("budget:hideAmounts", v ? "1" : "0"); } catch {}
+      return v;
+    });
+  }, []);
   const [composer, setComposer] = React.useState<Store["composer"]>({ open: false, editing: null, prefill: null });
 
   const readyRef = React.useRef(false);
@@ -354,7 +372,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const value: Store = {
     ready, userId, email, profile, accounts, categories, transactions, goals, refresh,
     addTransaction, addTransactions, updateTransaction, deleteTransaction, saveAccount, deleteAccount, saveCategory, deleteCategory,
-    updateProfile, saveGoal, deleteGoal, composer, openComposer, closeComposer,
+    updateProfile, saveGoal, deleteGoal, hideAmounts, toggleHideAmounts, composer, openComposer, closeComposer,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

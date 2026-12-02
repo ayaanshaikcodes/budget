@@ -10,7 +10,7 @@ begin
     returning id into cur;
     insert into public.accounts (user_id, name, kind, parent_id, color, aliases, sort) values
       (p_user, 'Octopus', 'ewallet', null, '#f5a623', '{"Octopus","八達通"}', 0),
-      (p_user, 'HSBC Mastercard Debit', 'debit_card', cur, '#eb001b', '{"Mastercard","HSBC Debit","Debit"}', 2),
+      (p_user, 'HSBC Mastercard Debit', 'debit_card', null, '#eb001b', '{"Mastercard","HSBC Debit","Debit"}', 2),
       (p_user, 'FPS', 'other', cur, '#0ea5e9', '{"FPS","轉數快"}', 3),
       (p_user, 'AlipayHK', 'ewallet', null, '#1677ff', '{"AlipayHK","Alipay","支付寶"}', 4),
       (p_user, 'Cash', 'cash', null, '#22c55e', '{"Cash"}', 5);

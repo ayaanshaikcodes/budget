@@ -56,16 +56,16 @@ export default function TransactionsPage() {
             <Chip key={t} active={type === t} onClick={() => setType(t)} className="capitalize">{t === "all" ? "All" : t}</Chip>
           ))}
         </div>
-        <div className="grid grid-cols-3 gap-2">
-          <Select value={month} onChange={(e) => setMonth(e.target.value)} className="h-9 text-sm" aria-label="Month">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <Select value={month} onChange={(e) => setMonth(e.target.value)} className="col-span-2 h-9 truncate pl-3 pr-8 text-sm sm:col-span-1" aria-label="Month">
             <option value="">All time</option>
             {months.map((m) => <option key={m} value={m}>{monthLabel(m, true)}</option>)}
           </Select>
-          <Select value={cat} onChange={(e) => setCat(e.target.value)} className="h-9 text-sm" aria-label="Category">
+          <Select value={cat} onChange={(e) => setCat(e.target.value)} className="h-9 truncate pl-3 pr-8 text-sm" aria-label="Category">
             <option value="">All categories</option>
             {categories.map((c) => <option key={c.id} value={c.id}>{c.name}{c.type === "income" ? " (in)" : ""}</option>)}
           </Select>
-          <Select value={acc} onChange={(e) => setAcc(e.target.value)} className="h-9 text-sm" aria-label="Account">
+          <Select value={acc} onChange={(e) => setAcc(e.target.value)} className="h-9 truncate pl-3 pr-8 text-sm" aria-label="Account">
             <option value="">All accounts</option>
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </Select>

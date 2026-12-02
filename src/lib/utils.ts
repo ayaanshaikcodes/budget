@@ -89,8 +89,21 @@ export function weekStart(iso: string) {
 }
 
 /** Format an amount in the user's currency. `short` uses the narrow symbol ("$" instead of "HK$") for dense lists. */
+/* ---- Privacy: hide amounts on screen ---- */
+let amountsHidden = false;
+export function setAmountsHidden(v: boolean) {
+  amountsHidden = v;
+}
+export function areAmountsHidden() {
+  return amountsHidden;
+}
+
 export function money(n: number, opts?: { compact?: boolean; sign?: boolean; short?: boolean }) {
   const f = formatter(!!opts?.compact, !!opts?.short);
+  if (amountsHidden) {
+    const sym = f.formatToParts(0).find((p) => p.type === "currency")?.value ?? "";
+    return `${sym}••••`;
+  }
   const s = f.format(Math.abs(n));
   if (opts?.sign && n > 0) return "+" + s;
   return n < 0 ? "−" + s : s;

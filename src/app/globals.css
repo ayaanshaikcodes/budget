@@ -140,3 +140,31 @@
 .dark .tabbar-pill { box-shadow: 0 12px 34px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05); }
 .tabbar-on { background: color-mix(in oklab, var(--foreground) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 8%, transparent); }
 .tabbar-on svg { color: var(--accent-2); }
+
+/* ---------- Dashboard glow ---------- */
+@property --hero-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.hero-glow {
+  background: conic-gradient(from var(--hero-angle), rgba(94,234,212,.75), rgba(129,140,248,.25) 25%, rgba(192,132,252,.7) 50%, rgba(129,140,248,.2) 75%, rgba(94,234,212,.75));
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 4%, transparent), 0 18px 60px -18px rgba(129,140,248,.55), 0 6px 30px -12px rgba(94,234,212,.35);
+  animation: hero-spin 14s linear infinite;
+}
+@keyframes hero-spin { to { --hero-angle: 360deg; } }
+.hero-card { background: radial-gradient(120% 90% at 0% 0%, color-mix(in oklab, var(--card) 92%, #5eead4) 0%, var(--card) 45%), var(--card); }
+.dark .hero-card { background: radial-gradient(120% 90% at 0% 0%, #0f1a1c 0%, var(--card) 50%), var(--card); }
+.hero-number { text-shadow: 0 0 28px color-mix(in oklab, var(--accent-2) 45%, transparent); }
+:root:not(.dark) .hero-number { text-shadow: none; }
+
+.stat-card::before {
+  content: ""; position: absolute; right: -30px; top: -30px; width: 110px; height: 110px; border-radius: 9999px;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--glow) 22%, transparent), transparent);
+  pointer-events: none;
+}
+.stat-icon { color: var(--glow); background: color-mix(in oklab, var(--glow) 14%, transparent); box-shadow: 0 0 18px -4px color-mix(in oklab, var(--glow) 60%, transparent); }
+
+.acct-card::after {
+  content: ""; position: absolute; inset: auto -20px -40px auto; width: 100px; height: 80px; border-radius: 9999px;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--glow) 20%, transparent), transparent);
+  pointer-events: none;
+}
+.acct-card:hover { box-shadow: 0 10px 30px -12px var(--glow); }
+@media (prefers-reduced-motion: reduce) { .hero-glow { animation: none; } }

@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, List, Target, Wallet, Settings, Plus, Upload, LogOut } from "lucide-react";
+import { Home, List, Target, Wallet, Settings, Plus, Upload, LogOut, Eye, EyeOff } from "lucide-react";
 import { StoreProvider, clearCache, useStore } from "./store";
 import { Composer } from "./composer";
 import { Splash } from "./splash";
@@ -74,7 +74,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
           <form action="/auth/signout" method="post" onSubmit={() => clearCache()}>
             <button className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-muted-foreground hover:text-foreground"><LogOut className="size-4" /> Sign out</button>
           </form>
-          <ThemeToggle />
+          <div className="flex items-center"><HideAmountsButton /><ThemeToggle /></div>
         </div>
       </aside>
 
@@ -85,6 +85,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
             <Link href="/app"><Logo /></Link>
             <div className="flex items-center">
               <Link href="/app/import" className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted" aria-label="Import"><Upload className="size-[18px]" /></Link>
+              <HideAmountsButton />
               <ThemeToggle />
             </div>
           </div>
@@ -131,6 +132,23 @@ function ShellInner({ children }: { children: React.ReactNode }) {
       <Composer />
       <Splash ready={ready} />
     </div>
+  );
+}
+
+function HideAmountsButton() {
+  const { hideAmounts, toggleHideAmounts } = useStore();
+  const label = hideAmounts ? "Show amounts" : "Hide amounts";
+  return (
+    <button
+      type="button"
+      onClick={toggleHideAmounts}
+      aria-pressed={hideAmounts}
+      aria-label={label}
+      title={label}
+      className={cn("grid size-9 place-items-center rounded-full transition hover:bg-muted hover:text-foreground", hideAmounts ? "text-accent-2" : "text-muted-foreground")}
+    >
+      {hideAmounts ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+    </button>
   );
 }
 
