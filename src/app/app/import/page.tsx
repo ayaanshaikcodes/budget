@@ -197,7 +197,7 @@ export default function ImportPage() {
               </div>
             ))}
           </CardContent>
-          <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+64px)] flex items-center gap-3 border-t bg-card/95 p-4 backdrop-blur md:bottom-0">
+          <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+84px)] flex items-center gap-3 border-t bg-card/95 p-4 backdrop-blur md:bottom-0">
             <CheckCircle2 className="size-5 text-success" />
             <p className="flex-1 text-sm"><b>{selected.length}</b> selected · <span className="tabular">−{money(outTotal, { compact: true })} / +{money(inTotal, { compact: true })}</span></p>
             <Button variant="brand" onClick={doImport} disabled={busy || !selected.length}>{busy && <Loader2 className="animate-spin" />}Import</Button>

@@ -30,7 +30,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-full">
         {children}
-        <Toaster position="top-center" richColors closeButton toastOptions={{ className: "!rounded-2xl" }} />
+        <Toaster
+          position="top-center"
+          richColors
+          offset={{ top: "calc(env(safe-area-inset-top) + 16px)" }}
+          mobileOffset={{ top: "calc(env(safe-area-inset-top) + 10px)", left: "12px", right: "12px" }}
+          toastOptions={{ className: "!rounded-2xl" }}
+        />
       </body>
     </html>
   );

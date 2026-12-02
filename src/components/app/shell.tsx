@@ -90,20 +90,32 @@ function ShellInner({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl px-4 pb-32 pt-5 md:px-8 md:pt-8">
+        <main className="mx-auto w-full max-w-5xl px-4 pb-44 pt-5 md:px-8 md:pb-12 md:pt-8">
           {ready ? children : <Skeleton />}
         </main>
       </div>
 
       {/* Mobile tab bar */}
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 glass border-t md:hidden">
-        <div className="grid grid-cols-5">
-          {NAV.map(({ href, label, Icon }) => (
-            <Link key={href} href={href} className={cn("flex flex-col items-center gap-0.5 pt-2 text-[10px] font-medium", isActive(href) ? "text-foreground" : "text-muted-foreground")}>
-              <Icon className={cn("size-[22px] transition", isActive(href) && "scale-110")} strokeWidth={isActive(href) ? 2.3 : 1.8} />
-              {label}
-            </Link>
-          ))}
+      {/* Floating pill tab bar (mobile) */}
+      <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(env(safe-area-inset-bottom)+10px)] md:hidden">
+        <div className="tabbar-pill pointer-events-auto mx-auto flex h-16 max-w-[520px] items-center gap-1 rounded-[32px] p-1.5">
+          {NAV.map(({ href, label, Icon }) => {
+            const on = isActive(href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-current={on ? "page" : undefined}
+                className={cn(
+                  "flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[26px] text-[10.5px] font-semibold transition-colors duration-200",
+                  on ? "tabbar-on text-foreground" : "text-muted-foreground active:bg-muted/60",
+                )}
+              >
+                <Icon className="size-[21px]" strokeWidth={on ? 2.3 : 1.8} />
+                {label}
+              </Link>
+            );
+          })}
         </div>
       </nav>
 
@@ -111,7 +123,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
       <button
         onClick={() => openComposer()}
         aria-label="Add transaction"
-        className="brand-gradient fab-glow fixed bottom-[calc(env(safe-area-inset-bottom)+76px)] right-5 z-40 grid size-14 place-items-center rounded-full text-[#0b0b12] transition active:scale-90 md:bottom-8 md:right-8 md:size-16"
+        className="brand-gradient fab-glow fixed bottom-[calc(env(safe-area-inset-bottom)+88px)] right-5 z-40 grid size-14 place-items-center rounded-full text-[#0b0b12] transition active:scale-90 md:bottom-8 md:right-8 md:size-16"
       >
         <Plus className="size-7" strokeWidth={2.4} />
       </button>

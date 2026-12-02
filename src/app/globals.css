@@ -130,3 +130,13 @@
 @media (prefers-reduced-motion: reduce) {
   .splash *, .splash { animation-duration: .01s !important; animation-delay: 0s !important; }
 }
+
+/* Floating pill tab bar (mobile) */
+.tabbar-pill {
+  background: var(--card);
+  border: 1px solid color-mix(in oklab, var(--foreground) 9%, transparent);
+  box-shadow: 0 12px 34px rgba(0,0,0,.14), inset 0 1px 0 rgba(255,255,255,.5);
+}
+.dark .tabbar-pill { box-shadow: 0 12px 34px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05); }
+.tabbar-on { background: color-mix(in oklab, var(--foreground) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 8%, transparent); }
+.tabbar-on svg { color: var(--accent-2); }
