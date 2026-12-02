@@ -159,7 +159,7 @@ begin
   select value into s from private.app_secrets where key = 'cron';
   if s is null then return; end if;
   perform net.http_get(
-    url := 'https://budget-khaki-eta.vercel.app/api/cron',
+    url := 'https://budgetmoney.vercel.app/api/cron',
     headers := jsonb_build_object('Authorization', 'Bearer ' || s),
     timeout_milliseconds := 20000
   );
