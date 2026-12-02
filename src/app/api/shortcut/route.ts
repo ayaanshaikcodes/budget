@@ -55,18 +55,17 @@ export async function POST(req: NextRequest) {
     // transit, where the fare isn't known at tap time. Ask the user to fill it in with one tap.
     if (card || merchant) {
       const label = card || merchant;
-      const params = new URLSearchParams({ add: "1", card, merchant });
-      let notified = 0;
-      if (check.subs?.length) {
-        await sendPush(check.subs, {
-          title: `${label} tap — how much was it?`,
-          body: "Wallet didn't share the amount. Tap to add it in a few seconds.",
-          url: `/app?${params.toString()}`,
-          tag: "shortcut-missing-amount",
+      const { data: rec } = await supabase.rpc("record_pending_tap", { p_token: token, p_card: card, p_merchant: merchant });
+      const r = rec as { duplicate?: boolean; subs?: Sub[] } | null;
+      if (r?.subs?.length && !r.duplicate) {
+        await sendPush(r.subs, {
+          title: `${label} tap saved`,
+          body: "Add the fare after your trip — it's waiting on your dashboard.",
+          url: "/app#fares",
+          tag: "pending-tap",
         });
-        notified = check.subs.length;
       }
-      return NextResponse.json({ ok: true, logged: false, reason: "missing_amount", notified, message: `Got your ${label} tap, but Wallet didn't include the amount.` });
+      return NextResponse.json({ ok: true, logged: false, pending: true, message: `Saved your ${label} tap — add the fare in Budget after your trip.` });
     }
     // Nothing at all = a manual test run from the Shortcuts editor.
     return NextResponse.json({

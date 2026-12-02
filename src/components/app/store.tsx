@@ -28,6 +28,9 @@ type Store = {
   updateProfile: (patch: Partial<Profile>) => Promise<void>;
   saveGoal: (g: Partial<SavingsGoal> & { name: string; target_amount: number }) => Promise<void>;
   deleteGoal: (id: string) => Promise<void>;
+  pendingTaps: PendingTap[];
+  resolvePendingTap: (id: string, amount: number) => Promise<boolean>;
+  dismissPendingTap: (id: string) => Promise<void>;
   hideAmounts: boolean;
   toggleHideAmounts: () => void;
   // composer
@@ -59,6 +62,8 @@ const normProfile = (p: Profile) => {
 };
 const normGoal = (g: SavingsGoal) => num(g, ["target_amount", "saved_amount"]);
 const sortTx = (a: Transaction, b: Transaction) => (a.date === b.date ? b.created_at.localeCompare(a.created_at) : b.date.localeCompare(a.date));
+
+export type PendingTap = { id: string; card: string; merchant: string; account_id: string | null; tapped_at: string };
 
 type CachedData = { profile: Profile | null; accounts: Account[]; categories: Category[]; goals: SavingsGoal[]; transactions: Transaction[] };
 const CACHE_PREFIX = "budget:cache:v1:";
@@ -95,6 +100,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [categories, setCategories] = React.useState<Category[]>([]);
   const [transactions, setTransactions] = React.useState<Transaction[]>([]);
   const [goals, setGoals] = React.useState<SavingsGoal[]>([]);
+  const [pendingTaps, setPendingTaps] = React.useState<PendingTap[]>([]);
   const [hideAmounts, setHideAmounts] = React.useState(false);
   React.useEffect(() => {
     let v = false;
@@ -157,6 +163,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const txPage = (from: number) =>
         supabase.from("transactions").select("*").order("date", { ascending: false }).order("created_at", { ascending: false }).range(from, from + 999);
+      void supabase.from("pending_taps").select("*").order("tapped_at", { ascending: false }).then((r: { data: unknown }) => setPendingTaps((r.data as PendingTap[]) ?? []));
       const [p, a, c, g, t0] = await Promise.all([
         supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
         supabase.from("accounts").select("*").order("sort").order("created_at"),
@@ -364,6 +371,33 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(t);
   }, [ready, userId, profile, accounts, categories, goals, transactions]);
 
+  const dismissPendingTap = React.useCallback<Store["dismissPendingTap"]>(async (id) => {
+    setPendingTaps((xs) => xs.filter((x) => x.id !== id));
+    await supabase.from("pending_taps").delete().eq("id", id);
+  }, [supabase]);
+
+  const resolvePendingTap = React.useCallback<Store["resolvePendingTap"]>(async (id, amount) => {
+    const tap = pendingTaps.find((x) => x.id === id);
+    if (!tap || !(amount > 0)) return false;
+    const label = tap.card || tap.merchant;
+    const acc =
+      accounts.find((a) => a.id === tap.account_id) ??
+      accounts.find((a) => !a.archived && label && (a.name.toLowerCase().includes(label.toLowerCase()) || label.toLowerCase().includes(a.name.toLowerCase()))) ??
+      accounts.find((a) => !a.archived && /octopus/i.test(a.name)) ??
+      accounts.find((a) => !a.archived);
+    if (!acc) return false;
+    const transit = /(octopus|八達通|mtr|bus|transit|metro|ferry|tram)/i.test(`${label} ${acc.name}`);
+    const cat = transit ? categories.find((c) => c.type === "expense" && c.name === "Transport") : undefined;
+    const date = new Intl.DateTimeFormat("en-CA", { timeZone: profile?.timezone ?? "Asia/Hong_Kong", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(tap.tapped_at));
+    const row = await addTransaction({
+      type: "expense", amount: Math.round(amount * 100) / 100, description: tap.merchant || (transit ? `${acc.name} · transit` : acc.name), date,
+      category_id: cat?.id ?? null, account_id: acc.id, to_account_id: null, tags: ["auto"], notes: null,
+    });
+    if (!row) return false;
+    await dismissPendingTap(id);
+    return true;
+  }, [pendingTaps, accounts, categories, profile, addTransaction, dismissPendingTap]);
+
   const openComposer = React.useCallback<Store["openComposer"]>((opts) => {
     setComposer({ open: true, editing: opts?.editing ?? null, prefill: opts?.prefill ?? null });
   }, []);
@@ -372,7 +406,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const value: Store = {
     ready, userId, email, profile, accounts, categories, transactions, goals, refresh,
     addTransaction, addTransactions, updateTransaction, deleteTransaction, saveAccount, deleteAccount, saveCategory, deleteCategory,
-    updateProfile, saveGoal, deleteGoal, hideAmounts, toggleHideAmounts, composer, openComposer, closeComposer,
+    updateProfile, saveGoal, deleteGoal, pendingTaps, resolvePendingTap, dismissPendingTap, hideAmounts, toggleHideAmounts, composer, openComposer, closeComposer,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

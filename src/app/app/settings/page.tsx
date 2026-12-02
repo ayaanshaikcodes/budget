@@ -237,7 +237,7 @@ function AutoTracking() {
             <li>Add <b>Get Contents of URL</b> with the same URL, Method POST and header as steps 3–4.</li>
             <li>Request Body <b>JSON</b>: <code>amount</code> = Shortcut Input › Amount, and <code>card</code> = type the word <b>Octopus</b> (plain text, not a variable).</li>
           </ol>
-          <p className="text-xs text-muted-foreground">Each Octopus tap then sends you a notification — “Octopus tap — how much was it?” — that opens quick add with Octopus and Transport ready. Make sure notifications are on below.</p>
+          <p className="text-xs text-muted-foreground">Wallet doesn&apos;t know the fare until you tap out, so each Octopus tap is saved under <b>Fares to add</b> on your dashboard (and you get a notification if they&apos;re on). After your trip, check the fare in Wallet and enter it — it&apos;s logged as Octopus → Transport.</p>
         </Step>
 
         <Step n={7} title="Done — test it">

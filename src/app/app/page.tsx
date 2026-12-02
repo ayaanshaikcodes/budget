@@ -9,6 +9,7 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Line, Pie, PieChar
 import { useStore } from "@/components/app/store";
 import { Delta, TxRow, useSeries } from "@/components/app/bits";
 import { InsightCard } from "@/components/app/insight";
+import { PendingTaps } from "@/components/app/pending-taps";
 import { CatIcon } from "@/components/app/cat-icon";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Segmented, Empty } from "@/components/ui/misc";
@@ -84,6 +85,8 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
+
+      <PendingTaps />
 
       <Hero period={period} spent={s.expenses} prevSpent={p.expenses} budget={s.budget} isCurrent={isCurrent} today={today} />
 
