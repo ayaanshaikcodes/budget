@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
 import { toast } from "sonner";
-import { Bell, BellOff, Copy, Download, Globe, KeyRound, LogOut, Plus, Smartphone, Trash2, Zap, Tags, User, Palette, ShieldCheck } from "lucide-react";
+import { Bell, BellOff, Copy, Download, Gift, Globe, KeyRound, LogOut, Plus, Smartphone, Trash2, Zap, Tags, User, Palette, ShieldCheck } from "lucide-react";
+import { InviteFriends } from "@/components/app/invite";
 import { createClient } from "@/lib/supabase/client";
 import { clearCache, useStore } from "@/components/app/store";
 import { PageHeader } from "@/components/app/bits";
@@ -60,6 +61,8 @@ export default function SettingsPage() {
       </Section>
 
       <RegionSettings />
+
+      <div id="invite" className="scroll-mt-24" /><Section icon={<Gift className="size-4" />} title="Invite friends"><InviteFriends name={profile?.display_name?.split(" ")[0]} /></Section>
 
       <Section icon={<Palette className="size-4" />} title="Appearance"><ThemePicker /></Section>
 
