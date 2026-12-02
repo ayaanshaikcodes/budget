@@ -63,7 +63,7 @@ const normProfile = (p: Profile) => {
 const normGoal = (g: SavingsGoal) => num(g, ["target_amount", "saved_amount"]);
 const sortTx = (a: Transaction, b: Transaction) => (a.date === b.date ? b.created_at.localeCompare(a.created_at) : b.date.localeCompare(a.date));
 
-export type PendingTap = { id: string; card: string; merchant: string; account_id: string | null; tapped_at: string };
+export type PendingTap = { id: string; card: string; merchant: string; account_id: string | null; tapped_at: string; taps: number };
 
 type CachedData = { profile: Profile | null; accounts: Account[]; categories: Category[]; goals: SavingsGoal[]; transactions: Transaction[] };
 const CACHE_PREFIX = "budget:cache:v1:";

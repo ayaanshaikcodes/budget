@@ -37,7 +37,7 @@ export function PendingTaps() {
             <div key={t.id} className="flex items-center gap-2 rounded-xl bg-card p-2 pl-3">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{t.card || t.merchant || "Wallet tap"}</p>
-                <p className="text-xs text-muted-foreground">{when(t.tapped_at)}</p>
+                <p className="text-xs text-muted-foreground">{when(t.tapped_at)}{t.taps > 1 ? " · tap in & out" : ""}</p>
               </div>
               <div className="relative w-24">
                 <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{currencySymbol()}</span>
