@@ -10,6 +10,7 @@ import { useStore } from "@/components/app/store";
 import { Delta, TxRow, useSeries } from "@/components/app/bits";
 import { InsightCard } from "@/components/app/insight";
 import { PendingTaps } from "@/components/app/pending-taps";
+import { HideAmountsButton } from "@/components/app/hide-amounts";
 import { CatIcon } from "@/components/app/cat-icon";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Segmented, Empty } from "@/components/ui/misc";
@@ -186,7 +187,10 @@ function Hero({ period, spent, prevSpent, budget, isCurrent, today, free }: { pe
       {free && free.baseKind !== "none" && <FreePanel f={free} />}
       <div className="relative grid gap-5 md:grid-cols-[1fr_1.1fr] md:items-end">
         <div>
-          <p className="text-sm text-muted-foreground">Spent {isCurrent ? "so far" : ""}</p>
+          <div className="-my-1 flex items-center gap-1">
+            <p className="text-sm text-muted-foreground">Spent {isCurrent ? "so far" : ""}</p>
+            <HideAmountsButton />
+          </div>
           <div className="mt-1 flex items-baseline gap-3">
             <p className="hero-number text-[40px] font-semibold leading-none tracking-[-0.03em] tabular md:text-5xl">{money(spent, { compact: true })}</p>
             <Delta now={spent} prev={prevSpent} invert />
