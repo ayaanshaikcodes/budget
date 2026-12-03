@@ -66,7 +66,12 @@ function ShellInner({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", on);
   }, [openComposer]);
 
-  const isActive = (href: string) => (href === "/app" ? path === "/app" : path.startsWith(href));
+  // highlight the tapped tab immediately, before the route finishes switching
+  const [pendingNav, setPendingNav] = React.useState<{ href: string; from: string } | null>(null);
+  const setPending = (href: string) => setPendingNav({ href, from: path });
+  // once the path changes the pending highlight is no longer needed
+  const current = pendingNav && pendingNav.from === path ? pendingNav.href : path;
+  const isActive = (href: string) => (href === "/app" ? current === "/app" : current.startsWith(href));
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[232px_1fr]">
@@ -75,7 +80,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
         <Link href="/app" className="px-2"><Logo /></Link>
         <nav className="mt-8 flex flex-col gap-0.5">
           {NAV.map(({ href, label, Icon }) => (
-            <Link key={href} href={href} className={cn("flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition", isActive(href) ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")}>
+            <Link key={href} href={href} prefetch onClick={() => setPending(href)} className={cn("flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition", isActive(href) ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")}>
               <Icon className="size-[18px]" /> {label}
             </Link>
           ))}
@@ -119,6 +124,8 @@ function ShellInner({ children }: { children: React.ReactNode }) {
               <Link
                 key={href}
                 href={href}
+                prefetch
+                onClick={() => setPending(href)}
                 aria-current={on ? "page" : undefined}
                 className={cn(
                   "flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[26px] text-[10.5px] font-semibold transition-colors duration-200",

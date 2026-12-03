@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  AlertTriangle, ArrowRight, ChevronLeft, ChevronRight, CircleAlert, Flame, PenLine, PiggyBank, TrendingDown, TrendingUp, Wallet,
+  AlertTriangle, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Flame, Sparkles, PenLine, PiggyBank, TrendingDown, TrendingUp, Wallet,
   Landmark, CreditCard, Banknote, TramFront, CircleEllipsis,
 } from "lucide-react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -14,7 +14,7 @@ import { CatIcon } from "@/components/app/cat-icon";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Segmented, Empty } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
-import { accountBalances, buildInsights, currentPeriod, limitStatus, monthHistory, monthlyPace, spendByCategory, stats, type Period } from "@/lib/finance";
+import { accountBalances, buildInsights, currentPeriod, freeToSpend, limitStatus, monthHistory, monthlyPace, spendByCategory, stats, type FreeToSpend, type Period } from "@/lib/finance";
 import type { AccountKind, Transaction } from "@/lib/types";
 import { addDays, areAmountsHidden, cn, currentHour, money, monthLabel, prettyDate, today as getToday } from "@/lib/utils";
 
@@ -88,7 +88,7 @@ export default function Dashboard() {
 
       <PendingTaps />
 
-      <Hero period={period} spent={s.expenses} prevSpent={p.expenses} budget={s.budget} isCurrent={isCurrent} today={today} />
+      <Hero period={period} spent={s.expenses} prevSpent={p.expenses} budget={s.budget} isCurrent={isCurrent} today={today} free={isCurrent ? freeToSpend(transactions, categories, profile) : null} />
 
       {isCurrent && !loggedToday && hour >= 17 && (
         <button onClick={() => openComposer()} className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-accent-2/50 bg-accent-2/5 p-4 text-left transition hover:bg-accent-2/10">
@@ -159,7 +159,7 @@ export default function Dashboard() {
 
 /* ---------------- Hero: spent, pace and safe-to-spend ---------------- */
 
-function Hero({ period, spent, prevSpent, budget, isCurrent, today }: { period: Period; spent: number; prevSpent: number; budget: number; isCurrent: boolean; today: string }) {
+function Hero({ period, spent, prevSpent, budget, isCurrent, today, free }: { period: Period; spent: number; prevSpent: number; budget: number; isCurrent: boolean; today: string; free: FreeToSpend | null }) {
   const { transactions } = useStore();
   const c = useSeries();
   const days = dayCount(period);
@@ -183,6 +183,7 @@ function Hero({ period, spent, prevSpent, budget, isCurrent, today }: { period: 
     <div className="hero-card relative overflow-hidden rounded-[25px] p-5 md:p-6">
       <div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-[radial-gradient(closest-side,rgba(129,140,248,.28),transparent)]" />
       <div className="pointer-events-none absolute -bottom-28 -left-10 size-72 rounded-full bg-[radial-gradient(closest-side,rgba(94,234,212,.18),transparent)]" />
+      {free && free.baseKind !== "none" && <FreePanel f={free} />}
       <div className="relative grid gap-5 md:grid-cols-[1fr_1.1fr] md:items-end">
         <div>
           <p className="text-sm text-muted-foreground">Spent {isCurrent ? "so far" : ""}</p>
@@ -207,7 +208,7 @@ function Hero({ period, spent, prevSpent, budget, isCurrent, today }: { period: 
               {isCurrent && (
                 <div className="mt-4 grid grid-cols-2 gap-2">
                   <div className="rounded-2xl bg-background/60 p-3">
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Left to spend</p>
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Budget left</p>
                     <p className={cn("mt-0.5 text-lg font-semibold tabular", left < 0 && "text-danger")}>{money(left, { compact: true })}</p>
                   </div>
                   <div className="rounded-2xl bg-background/60 p-3">
@@ -251,6 +252,64 @@ function Hero({ period, spent, prevSpent, budget, isCurrent, today }: { period: 
         </div>
       </div>
     </div>
+    </div>
+  );
+}
+
+/* ---------------- Free to spend ---------------- */
+
+const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th");
+
+function FreePanel({ f }: { f: FreeToSpend }) {
+  const [open, setOpen] = React.useState(false);
+  const negative = f.free < 0;
+  const row = (label: string, v: number, sign: "+" | "−") => (
+    <div className="flex items-center justify-between py-1">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="tabular">{sign} {money(v, { compact: true })}</span>
+    </div>
+  );
+  return (
+    <div className="relative mb-5">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className={cn("free-panel flex w-full items-center gap-3 rounded-2xl p-4 text-left transition", negative && "free-panel-neg")}
+      >
+        <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", negative ? "bg-danger/15 text-danger" : "bg-accent/15 text-accent")}>
+          <Sparkles className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Free to spend</p>
+          <p className={cn("text-[28px] font-semibold leading-tight tracking-tight tabular", negative ? "text-danger" : "free-number")}>{money(f.free, { compact: true })}</p>
+          <p className="text-xs text-muted-foreground">
+            {negative ? "Over by this much after savings and bills" : `≈ ${money(f.perDay, { compact: true })}/day for ${f.daysLeft} day${f.daysLeft === 1 ? "" : "s"}`}
+          </p>
+        </div>
+        <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div className="mt-2 rounded-2xl bg-background/60 px-4 py-3 text-sm">
+          {row(f.baseKind === "income" ? "Income this month" : "Monthly budget", f.base, "+")}
+          {f.baseKind === "income" && f.savings > 0 && row("Savings goal", f.savings, "−")}
+          {row("Spent so far", f.spent, "−")}
+          {row(f.bills.length ? `Bills still to come (${f.bills.length})` : "Bills still to come", f.billsTotal, "−")}
+          {f.bills.length > 0 && (
+            <div className="mb-1 ml-3 border-l pl-3 text-xs text-muted-foreground">
+              {f.bills.slice(0, 6).map((b) => (
+                <div key={b.description} className="flex justify-between py-0.5"><span className="truncate">{b.description} · ~{ordinal(b.expectedDay)}</span><span className="tabular">{money(b.amount, { compact: true })}</span></div>
+              ))}
+            </div>
+          )}
+          <div className="mt-1 flex items-center justify-between border-t pt-2 font-semibold">
+            <span>Free to spend</span>
+            <span className={cn("tabular", negative && "text-danger")}>{money(f.free, { compact: true })}</span>
+          </div>
+          {f.baseKind === "budget" && <p className="mt-2 text-xs text-muted-foreground">No income logged this month yet, so this uses your monthly budget. Log income to include your savings goal.</p>}
+          {f.baseKind === "income" && !f.savings && <p className="mt-2 text-xs text-muted-foreground">Set a monthly savings goal in Budgets to keep it out of this number.</p>}
+        </div>
+      )}
     </div>
   );
 }

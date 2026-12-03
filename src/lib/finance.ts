@@ -245,3 +245,68 @@ export function buildInsights(txs: Transaction[], categories: Category[], profil
 function fmt(n: number) {
   return money(n, { compact: true });
 }
+
+/* ---------------- Free to spend ---------------- */
+
+export type UpcomingBill = { description: string; amount: number; categoryId: string | null; expectedDay: number };
+
+/**
+ * Recurring bills/subscriptions paid in at least two of the last three months
+ * (or last month only, if it's a Subscriptions/Bills category) that haven't been paid yet this month.
+ */
+export function upcomingBills(txs: Transaction[], categories: Category[], ym = monthKey(getToday())): UpcomingBill[] {
+  const billCats = new Set(categories.filter((c) => c.type === "expense" && (c.name === "Subscriptions" || c.name === "Bills & Utilities")).map((c) => c.id));
+  const prev = [1, 2, 3].map((i) => shiftMonth(ym, -i));
+  const byKey = new Map<string, { months: Set<string>; last: Transaction }>();
+  for (const t of txs) {
+    if (t.type !== "expense" || !t.description) continue;
+    const m = monthKey(t.date);
+    if (!prev.includes(m) && m !== ym) continue;
+    const isBillCat = t.category_id ? billCats.has(t.category_id) : false;
+    if (!isBillCat) continue;
+    const k = t.description.trim().toLowerCase();
+    const e = byKey.get(k) ?? { months: new Set<string>(), last: t };
+    e.months.add(m);
+    if (t.date > e.last.date) e.last = t;
+    byKey.set(k, e);
+  }
+  const out: UpcomingBill[] = [];
+  for (const [, e] of byKey) {
+    if (e.months.has(ym)) continue; // already paid this month
+    const seenBefore = prev.filter((m) => e.months.has(m)).length;
+    if (seenBefore < 1 || !e.months.has(prev[0]) && seenBefore < 2) continue;
+    out.push({ description: e.last.description, amount: Number(e.last.amount), categoryId: e.last.category_id, expectedDay: Number(e.last.date.slice(8, 10)) });
+  }
+  return out.sort((a, b) => a.expectedDay - b.expectedDay);
+}
+
+export type FreeToSpend = {
+  free: number;
+  perDay: number;
+  daysLeft: number;
+  base: number;
+  baseKind: "income" | "budget" | "none";
+  savings: number;
+  spent: number;
+  bills: UpcomingBill[];
+  billsTotal: number;
+};
+
+/** What's genuinely free this month: income (or budget) − savings goal − spent − bills still to come. */
+export function freeToSpend(txs: Transaction[], categories: Category[], profile: Profile | null): FreeToSpend {
+  const today = getToday();
+  const ym = monthKey(today);
+  const inMonth = txs.filter((t) => monthKey(t.date) === ym);
+  const income = sumBy(inMonth, "income");
+  const spent = sumBy(inMonth, "expense");
+  const budget = Number(profile?.monthly_budget) || categories.filter((c) => c.type === "expense").reduce((s, c) => s + (Number(c.monthly_limit) || 0), 0);
+  const baseKind: FreeToSpend["baseKind"] = income > 0 ? "income" : budget > 0 ? "budget" : "none";
+  const base = baseKind === "income" ? income : baseKind === "budget" ? budget : 0;
+  // a savings goal only comes out of income (a budget already excludes savings)
+  const savings = baseKind === "income" ? Number(profile?.savings_goal_monthly) || 0 : 0;
+  const bills = upcomingBills(txs, categories, ym);
+  const billsTotal = bills.reduce((s, b) => s + b.amount, 0);
+  const free = base - savings - spent - billsTotal;
+  const daysLeft = Math.max(1, daysInMonth(ym) - Number(today.slice(8, 10)) + 1);
+  return { free, perDay: free / daysLeft, daysLeft, base, baseKind, savings, spent, bills, billsTotal };
+}

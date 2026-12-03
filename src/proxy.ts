@@ -39,5 +39,22 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/app/:path*", "/login"],
+  // Only gate full page loads. In-app tab switches (RSC requests) and prefetches skip this
+  // round-trip; every piece of data is still protected by Supabase row-level security.
+  matcher: [
+    {
+      source: "/app/:path*",
+      missing: [
+        { type: "header", key: "rsc" },
+        { type: "header", key: "next-router-prefetch" },
+      ],
+    },
+    {
+      source: "/login",
+      missing: [
+        { type: "header", key: "rsc" },
+        { type: "header", key: "next-router-prefetch" },
+      ],
+    },
+  ],
 };
