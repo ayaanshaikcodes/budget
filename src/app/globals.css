@@ -125,6 +125,8 @@
 .sp-bot   { animation: sp-slide .32s var(--ease) .23s both; }
 .sp-coin  { animation: sp-drop .34s cubic-bezier(.34,1.4,.64,1) .33s both; }
 .sp-word  { animation: sp-rise-in .3s var(--ease) .36s both; }
+/* hold every part at its first frame (invisible) until the app has loaded, then play */
+.splash:not([data-run]) * { animation-play-state: paused !important; }
 .splash-leave { animation: sp-out .3s ease-in forwards; pointer-events: none; }
 .splash-leave .sp-stage { animation: sp-lift .3s ease-in forwards; }
 
@@ -218,3 +220,15 @@
 @keyframes disc-turn { to { transform: rotate(1turn); } }
 @keyframes disc-burst { from { transform: rotate(0); } to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .fab-disc-color, .fab-burst { animation: none; } }
+
+/* + tap: a glow bursts out of the button, the sheet rises through it */
+.fab-splash {
+  background: radial-gradient(circle, rgba(192,132,252,.75) 0%, rgba(129,140,248,.6) 20%, rgba(94,234,212,.4) 40%, color-mix(in oklab, var(--background) 75%, transparent) 70%, transparent 100%);
+  transform: scale(var(--s0)); will-change: transform, opacity;
+  animation: fab-splash .74s cubic-bezier(.2,.85,.25,1) forwards;
+}
+@keyframes fab-splash {
+  0%   { transform: scale(var(--s0)); opacity: 1; }
+  55%  { transform: scale(1); opacity: .95; }
+  100% { transform: scale(1.05); opacity: 0; }
+}

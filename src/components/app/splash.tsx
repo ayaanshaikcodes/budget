@@ -13,13 +13,23 @@ const MAX_MS = 3000; // never block the app longer than this
 export function Splash({ ready }: { ready: boolean }) {
   const [phase, setPhase] = React.useState<"show" | "leave" | "gone">("show");
   const [minDone, setMinDone] = React.useState(false);
+  const [run, setRun] = React.useState(false);
+
+  // Start the animation only after the app has loaded and painted once. Starting it during
+  // startup (when iPhones drop frames) made parts of the logo jump instead of glide.
+  React.useEffect(() => {
+    let r2 = 0;
+    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setRun(true)); });
+    const t2 = setTimeout(() => setPhase((p) => (p === "show" ? "leave" : p)), MAX_MS);
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); clearTimeout(t2); };
+  }, []);
 
   React.useEffect(() => {
+    if (!run) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const t1 = setTimeout(() => setMinDone(true), reduce ? 150 : MIN_MS);
-    const t2 = setTimeout(() => setPhase((p) => (p === "show" ? "leave" : p)), MAX_MS);
-    return () => { clearTimeout(t1); clearTimeout(t2); };
-  }, []);
+    return () => clearTimeout(t1);
+  }, [run]);
 
   React.useEffect(() => {
     if (ready && minDone && phase === "show") {
@@ -37,7 +47,7 @@ export function Splash({ ready }: { ready: boolean }) {
   if (phase === "gone") return null;
 
   return (
-    <div aria-hidden className={cn("splash fixed inset-0 z-[100] grid place-items-center bg-background", phase === "leave" && "splash-leave")}>
+    <div aria-hidden data-run={run || undefined} className={cn("splash fixed inset-0 z-[100] grid place-items-center bg-background", phase === "leave" && "splash-leave")}>
       <div className="sp-glow pointer-events-none absolute left-1/2 top-1/2 -ml-[260px] -mt-[260px] size-[520px] rounded-full bg-[radial-gradient(closest-side,rgba(129,140,248,.22),transparent)]" />
       <div className="sp-stage relative flex flex-col items-center">
         <div className="sp-tile relative size-24 overflow-hidden rounded-[22.5%] shadow-[0_14px_40px_-8px_rgba(94,234,212,.4)]">

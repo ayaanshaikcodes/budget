@@ -72,6 +72,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
   // once the path changes the pending highlight is no longer needed
   const current = pendingNav && pendingNav.from === path ? pendingNav.href : path;
   const [spin, setSpin] = React.useState(0);
+  const [burst, setBurst] = React.useState<{ x: number; y: number; r: number; d: number; key: number } | null>(null);
   const isActive = (href: string) => (href === "/app" ? current === "/app" : current.startsWith(href));
 
   return (
@@ -142,9 +143,17 @@ function ShellInner({ children }: { children: React.ReactNode }) {
 
       {/* Glowing + disc: slowly turning gradient, quick spin on tap */}
       <button
-        onClick={() => {
+        onClick={(e) => {
           setSpin((n) => n + 1);
-          openComposer();
+          const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          if (reduce) return openComposer();
+          // splash outward from the button, then bring up the sheet through it
+          const b = e.currentTarget.getBoundingClientRect();
+          const x = b.left + b.width / 2, y = b.top + b.height / 2;
+          const r = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+          setBurst({ x, y, r, d: b.width, key: Date.now() });
+          setTimeout(() => openComposer(), 170);
+          setTimeout(() => setBurst(null), 760);
         }}
         aria-label="Add transaction"
         className="fab-glow fixed bottom-[calc(env(safe-area-inset-bottom)+88px)] right-5 z-40 size-14 rounded-full transition-transform active:scale-90 md:bottom-8 md:right-8 md:size-16"
@@ -157,6 +166,14 @@ function ShellInner({ children }: { children: React.ReactNode }) {
         </span>
       </button>
 
+      {burst && (
+        <div
+          key={burst.key}
+          aria-hidden
+          className="fab-splash pointer-events-none fixed z-[45] rounded-full"
+          style={{ left: burst.x - burst.r, top: burst.y - burst.r, width: burst.r * 2, height: burst.r * 2, ["--s0" as string]: burst.d / (burst.r * 2) }}
+        />
+      )}
       <Composer />
       <Splash ready={ready} />
     </div>
