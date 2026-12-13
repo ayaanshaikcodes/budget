@@ -41,22 +41,28 @@ export default function Dashboard() {
   const { profile, categories, transactions, accounts, openComposer } = useStore();
   const [kind, setKind] = React.useState<"week" | "month">("month");
   const [offset, setOffset] = React.useState(0);
-  const period = currentPeriod(kind, offset);
-  const prev = currentPeriod(kind, offset - 1);
   const today = getToday();
   const isCurrent = offset === 0;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const period = React.useMemo(() => currentPeriod(kind, offset), [kind, offset, today]);
 
-  // compare like-for-like: the same number of elapsed days in the previous period
-  const elapsed = isCurrent ? Math.round((Date.parse(today) - Date.parse(period.start)) / 86400000) : 99;
-  const prevCut = { ...prev, end: addDays(prev.start, elapsed) < prev.end ? addDays(prev.start, elapsed) : prev.end };
-  const s = stats(transactions, profile, categories, period);
-  const p = stats(transactions, profile, categories, prevCut);
-
-  const rows = spendByCategory(transactions, categories, period).filter((r) => r.spent > 0 || r.limit);
-  const insights = isCurrent ? buildInsights(transactions, categories, profile) : [];
+  // Heavy number-crunching is cached and only reruns when data or the period changes.
+  const { s, p, rows, insights, streak, loggedToday, free } = React.useMemo(() => {
+    const prev = currentPeriod(kind, offset - 1);
+    // compare like-for-like: the same number of elapsed days in the previous period
+    const elapsed = offset === 0 ? Math.round((Date.parse(today) - Date.parse(period.start)) / 86400000) : 99;
+    const prevCut = { ...prev, end: addDays(prev.start, elapsed) < prev.end ? addDays(prev.start, elapsed) : prev.end };
+    return {
+      s: stats(transactions, profile, categories, period),
+      p: stats(transactions, profile, categories, prevCut),
+      rows: spendByCategory(transactions, categories, period).filter((r) => r.spent > 0 || r.limit),
+      insights: offset === 0 ? buildInsights(transactions, categories, profile) : [],
+      streak: loggingStreak(transactions, today),
+      loggedToday: transactions.some((t) => t.date === today),
+      free: offset === 0 ? freeToSpend(transactions, categories, profile) : null,
+    };
+  }, [transactions, categories, profile, period, kind, offset, today]);
   const recent = transactions.slice(0, 6);
-  const loggedToday = transactions.some((t) => t.date === today);
-  const streak = loggingStreak(transactions, today);
   const hour = currentHour();
   const greeting = hour < 5 ? "Late night" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const name = profile?.display_name?.split(" ")[0];
@@ -89,7 +95,7 @@ export default function Dashboard() {
 
       <PendingTaps />
 
-      <Hero period={period} spent={s.expenses} prevSpent={p.expenses} budget={s.budget} isCurrent={isCurrent} today={today} free={isCurrent ? freeToSpend(transactions, categories, profile) : null} />
+      <Hero period={period} spent={s.expenses} prevSpent={p.expenses} budget={s.budget} isCurrent={isCurrent} today={today} free={free} />
 
       {isCurrent && !loggedToday && hour >= 17 && (
         <button onClick={() => openComposer()} className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-accent-2/50 bg-accent-2/5 p-4 text-left transition hover:bg-accent-2/10">
@@ -133,7 +139,7 @@ export default function Dashboard() {
       )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-        <WhereItWent rows={rows} total={s.expenses} kind={kind} />
+        <WhereItWent rows={rows} total={s.expenses} kind={kind} period={period} />
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Recent</CardTitle>
@@ -173,11 +179,11 @@ function Hero({ period, spent, prevSpent, budget, isCurrent, today, free }: { pe
   const st = limitStatus(spent, budget || null);
   const ahead = budget > 0 && spent > (budget * dayIdx) / days;
 
-  const daily = Array.from({ length: days }, (_, i) => {
+  const daily = React.useMemo(() => Array.from({ length: days }, (_, i) => {
     const d = addDays(period.start, i);
     const v = transactions.filter((t) => t.type === "expense" && t.date === d).reduce((a, t) => a + t.amount, 0);
     return { d, label: new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short" }), v, future: d > today };
-  });
+  }), [transactions, period.start, days, today]);
 
   return (
     <div className="hero-glow rise relative rounded-[26px] p-px">
@@ -240,7 +246,7 @@ function Hero({ period, spent, prevSpent, budget, isCurrent, today, free }: { pe
                 <YAxis hide domain={[0, (max: number) => Math.max(max * 1.1, budget && days ? (budget / days) * 1.25 : 1)]} />
                 {budget > 0 && <ReferenceLine y={budget / days} stroke={c.axis} strokeOpacity={0.6} strokeDasharray="3 4" ifOverflow="extendDomain" />}
                 <Tooltip content={<ChartTip />} cursor={{ fill: c.grid, radius: 4 }} />
-                <Bar dataKey="v" name="Spent" radius={[4, 4, 4, 4]} maxBarSize={22} minPointSize={2}>
+                <Bar dataKey="v" name="Spent" radius={[4, 4, 4, 4]} maxBarSize={22} minPointSize={2} animationDuration={450} animationEasing="ease-out">
                   {daily.map((d) => (
                     <Cell key={d.d} fill={d.future ? c.grid : d.d === today ? c.income : c.expense} fillOpacity={d.future ? 1 : d.d === today ? 1 : 0.85} />
                   ))}
@@ -367,18 +373,47 @@ function AccountsStrip({ accounts, transactions }: { accounts: ReturnType<typeof
 
 /* ---------------- Where it went: donut + category limits ---------------- */
 
-function WhereItWent({ rows, total, kind }: { rows: ReturnType<typeof spendByCategory>; total: number; kind: "week" | "month" }) {
+function WhereItWent({ rows, total, kind, period }: { rows: ReturnType<typeof spendByCategory>; total: number; kind: "week" | "month"; period: Period }) {
+  const { transactions } = useStore();
   const c = useSeries();
-  const [active, setActive] = React.useState<string | null>(null);
+  const [hover, setHover] = React.useState<string | null>(null);
+  const [open, setOpen] = React.useState<string | null>(null);
+  const [firstPaint, setFirstPaint] = React.useState(true);
+  React.useEffect(() => {
+    // animate the donut once on arrival, never again on hover/tap
+    const t = setTimeout(() => setFirstPaint(false), 650);
+    return () => clearTimeout(t);
+  }, []);
+
   const spentRows = rows.filter((r) => r.spent > 0);
-  // at most 6 slices; the rest fold into "Other"
+  // at most 6 slices; the rest fold into "more"
   const top = spentRows.slice(0, 5);
   const restTotal = spentRows.slice(5).reduce((a, r) => a + r.spent, 0);
-  const slices = [
-    ...top.map((r) => ({ id: r.category.id, name: r.category.name, value: r.spent, color: r.category.color })),
-    ...(restTotal > 0 ? [{ id: "rest", name: `${spentRows.length - 5} more`, value: restTotal, color: "#94a3b8" }] : []),
-  ];
-  const activeSlice = slices.find((sl) => sl.id === active);
+  const slices = React.useMemo(
+    () => [
+      ...top.map((r) => ({ id: r.category.id, name: r.category.name, value: r.spent, color: r.category.color })),
+      ...(restTotal > 0 ? [{ id: "rest", name: `${spentRows.length - 5} more`, value: restTotal, color: "#94a3b8" }] : []),
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows],
+  );
+  const focus = open ?? hover;
+  const activeSlice = slices.find((sl) => sl.id === focus);
+
+  // transactions per category for this period, newest first
+  const byCat = React.useMemo(() => {
+    const m = new Map<string, Transaction[]>();
+    for (const t of transactions) {
+      if (t.type !== "expense" || t.date < period.start || t.date > period.end) continue;
+      const k = t.category_id ?? "uncategorised";
+      if (!m.has(k)) m.set(k, []);
+      m.get(k)!.push(t);
+    }
+    return m;
+  }, [transactions, period.start, period.end]);
+
+  const toggle = (id: string) => setOpen((o) => (o === id || id === "rest" ? null : id));
+  const ym = period.start.slice(0, 7);
 
   return (
     <Card className="lg:col-span-3">
@@ -390,9 +425,9 @@ function WhereItWent({ rows, total, kind }: { rows: ReturnType<typeof spendByCat
         {rows.length === 0 ? (
           <Empty title="No spending yet" icon={<Wallet className="size-5" />}>Tap the glowing + to add your first expense.</Empty>
         ) : (
-          <div className="grid items-center gap-5 sm:grid-cols-[180px_1fr]">
+          <div className="grid gap-5 sm:grid-cols-[180px_1fr]">
             {slices.length > 0 && (
-              <div className="relative mx-auto size-[180px]">
+              <div className="relative mx-auto size-[180px] sm:sticky sm:top-4">
                 <ResponsiveContainer>
                   <PieChart>
                     <Pie
@@ -407,12 +442,14 @@ function WhereItWent({ rows, total, kind }: { rows: ReturnType<typeof spendByCat
                       strokeWidth={2}
                       startAngle={90}
                       endAngle={-270}
-                      onMouseEnter={(_, i) => setActive(slices[i].id)}
-                      onMouseLeave={() => setActive(null)}
-                      onClick={(_, i) => setActive(active === slices[i].id ? null : slices[i].id)}
-                      isAnimationActive
+                      onMouseEnter={(_, i) => setHover(slices[i].id)}
+                      onMouseLeave={() => setHover(null)}
+                      onClick={(_, i) => toggle(slices[i].id)}
+                      isAnimationActive={firstPaint}
+                      animationDuration={550}
+                      animationEasing="ease-out"
                     >
-                      {slices.map((sl) => <Cell key={sl.id} fill={sl.color} fillOpacity={!active || active === sl.id ? 1 : 0.35} />)}
+                      {slices.map((sl) => <Cell key={sl.id} fill={sl.color} fillOpacity={!focus || focus === sl.id ? 1 : 0.3} style={{ transition: "fill-opacity .2s", cursor: "pointer", outline: "none" }} />)}
                     </Pie>
                   </PieChart>
                 </ResponsiveContainer>
@@ -425,43 +462,69 @@ function WhereItWent({ rows, total, kind }: { rows: ReturnType<typeof spendByCat
                 </div>
               </div>
             )}
-            <div className="space-y-3">
-              {rows.slice(0, 7).map((r) => {
+            <div className="space-y-1">
+              {rows.slice(0, 8).map((r) => {
+                const id = r.category.id;
                 const limit = r.limit ? (kind === "week" ? (r.limit * 7) / 30.4 : r.limit) : null;
                 const st = limitStatus(r.spent, limit);
                 const share = total ? Math.round((r.spent / total) * 100) : 0;
+                const txs = byCat.get(id) ?? [];
+                const isOpen = open === id;
                 return (
-                  <button
-                    key={r.category.id}
-                    type="button"
-                    onMouseEnter={() => setActive(r.category.id)}
-                    onMouseLeave={() => setActive(null)}
-                    onClick={() => setActive(active === r.category.id ? null : r.category.id)}
-                    className={cn("block w-full text-left transition-opacity", active && active !== r.category.id && slices.some((sl) => sl.id === active) && "opacity-50")}
-                  >
-                    <div className="flex items-center gap-2.5 text-sm">
-                      <CatIcon icon={r.category.icon} color={r.category.color} size="sm" />
-                      <span className="flex-1 truncate">{r.category.name}</span>
-                      {st !== "ok" && (
-                        <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium", st === "over" ? "bg-danger/12 text-danger" : "bg-warning/15 text-warning")}>
-                          {st === "over" ? <CircleAlert className="size-3" /> : <AlertTriangle className="size-3" />}
-                          {st === "over" ? "Over" : "80%+"}
-                        </span>
+                  <div key={id} className={cn("rounded-xl transition-colors duration-200", isOpen && "bg-muted/50")}>
+                    <button
+                      type="button"
+                      onMouseEnter={() => setHover(id)}
+                      onMouseLeave={() => setHover(null)}
+                      onClick={() => txs.length && toggle(id)}
+                      aria-expanded={isOpen}
+                      className={cn(
+                        "block w-full rounded-xl px-2 py-2 text-left transition-[opacity,transform] duration-200 active:scale-[.985]",
+                        focus && focus !== id && slices.some((sl) => sl.id === focus) && !isOpen && "opacity-50",
                       )}
-                      <span className="tabular text-muted-foreground">
-                        <span className="font-medium text-foreground">{money(r.spent, { compact: true })}</span>
-                        {limit ? ` / ${money(limit, { compact: true })}` : r.spent ? ` · ${share}%` : ""}
-                      </span>
-                    </div>
-                    {limit ? (
-                      <div className="relative mt-1.5 h-1.5 rounded-full bg-muted">
-                        <div
-                          className={cn("absolute inset-y-0 left-0 rounded-full transition-[width] duration-700", st === "over" ? "bg-danger" : st === "warn" ? "bg-warning" : "")}
-                          style={{ width: `${Math.min(100, (r.spent / limit) * 100)}%`, background: st === "ok" ? r.category.color : undefined }}
-                        />
+                    >
+                      <div className="flex items-center gap-2.5 text-sm">
+                        <CatIcon icon={r.category.icon} color={r.category.color} size="sm" />
+                        <span className="flex-1 truncate">{r.category.name}</span>
+                        {st !== "ok" && (
+                          <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium", st === "over" ? "bg-danger/12 text-danger" : "bg-warning/15 text-warning")}>
+                            {st === "over" ? <CircleAlert className="size-3" /> : <AlertTriangle className="size-3" />}
+                            {st === "over" ? "Over" : "80%+"}
+                          </span>
+                        )}
+                        <span className="tabular text-muted-foreground">
+                          <span className="font-medium text-foreground">{money(r.spent, { compact: true })}</span>
+                          {limit ? ` / ${money(limit, { compact: true })}` : r.spent ? ` · ${share}%` : ""}
+                        </span>
+                        {txs.length > 0 && <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-300", isOpen && "rotate-180")} />}
                       </div>
-                    ) : null}
-                  </button>
+                      {limit ? (
+                        <div className="relative mt-1.5 h-1.5 rounded-full bg-muted">
+                          <div
+                            className={cn("absolute inset-y-0 left-0 rounded-full transition-[width] duration-500", st === "over" ? "bg-danger" : st === "warn" ? "bg-warning" : "")}
+                            style={{ width: `${Math.min(100, (r.spent / limit) * 100)}%`, background: st === "ok" ? r.category.color : undefined }}
+                          />
+                        </div>
+                      ) : null}
+                    </button>
+                    {txs.length > 0 && (
+                      <div className="expander" data-open={isOpen}>
+                        <div>
+                          <div className="px-1 pb-2">
+                            <p className="px-2 pb-1 pt-0.5 text-[11px] text-muted-foreground">
+                              {txs.length} transaction{txs.length === 1 ? "" : "s"} · avg {money(r.spent / txs.length, { compact: true })}
+                            </p>
+                            {isOpen || txs.length <= 12 ? txs.slice(0, 12).map((t) => <TxRow key={t.id} t={t} showDate hideCategory />) : null}
+                            {txs.length > 12 && (
+                              <Link href={`/app/transactions?cat=${encodeURIComponent(id)}&month=${ym}`} className="mx-2 mt-1 flex items-center justify-between rounded-lg px-2 py-2 text-xs font-medium text-accent-2 hover:bg-muted">
+                                See all {txs.length} in Activity <ArrowRight className="size-3.5" />
+                              </Link>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>
@@ -513,7 +576,7 @@ function PaceChart({ ym, budget }: { ym: string; budget: number }) {
             <YAxis tickLine={false} axisLine={false} tick={{ fill: c.axis, fontSize: 11 }} width={44} tickFormatter={(v) => (areAmountsHidden() ? "" : v >= 1000 ? `${Math.round(v / 1000)}k` : v)} />
             <Tooltip content={<ChartTip fmtLabel={(l) => `Day ${l}`} />} cursor={{ stroke: c.axis, strokeDasharray: "3 3" }} />
             {budget > 0 && <Line type="linear" dataKey="pace" name="Pace" stroke={c.pace} strokeDasharray="4 4" strokeWidth={2} dot={false} isAnimationActive={false} />}
-            <Area type="monotone" dataKey="spent" name="Spent" stroke={c.expense} strokeWidth={2} fill="url(#spendFill)" connectNulls={false} activeDot={{ r: 4, strokeWidth: 2, stroke: c.surface }} />
+            <Area animationDuration={500} animationEasing="ease-out" type="monotone" dataKey="spent" name="Spent" stroke={c.expense} strokeWidth={2} fill="url(#spendFill)" connectNulls={false} activeDot={{ r: 4, strokeWidth: 2, stroke: c.surface }} />
           </AreaChart>
         </ResponsiveContainer>
       </CardContent>
@@ -541,8 +604,8 @@ function HistoryChart() {
             <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: c.axis, fontSize: 11 }} />
             <YAxis tickLine={false} axisLine={false} tick={{ fill: c.axis, fontSize: 11 }} width={44} tickFormatter={(v) => (areAmountsHidden() ? "" : v >= 1000 ? `${Math.round(v / 1000)}k` : v)} />
             <Tooltip content={<ChartTip />} cursor={{ fill: c.grid }} />
-            <Bar dataKey="income" name="Income" fill={c.income} radius={[4, 4, 0, 0]} maxBarSize={18} />
-            <Bar dataKey="expenses" name="Expenses" fill={c.expense} radius={[4, 4, 0, 0]} maxBarSize={18} />
+            <Bar animationDuration={450} animationEasing="ease-out" dataKey="income" name="Income" fill={c.income} radius={[4, 4, 0, 0]} maxBarSize={18} />
+            <Bar animationDuration={450} animationEasing="ease-out" dataKey="expenses" name="Expenses" fill={c.expense} radius={[4, 4, 0, 0]} maxBarSize={18} />
           </BarChart>
         </ResponsiveContainer>
       </CardContent>

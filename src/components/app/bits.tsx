@@ -44,7 +44,7 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
   );
 }
 
-export function TxRow({ t, showDate = false }: { t: Transaction; showDate?: boolean }) {
+export function TxRow({ t, showDate = false, hideCategory = false }: { t: Transaction; showDate?: boolean; hideCategory?: boolean }) {
   const { categories, accounts, openComposer } = useStore();
   const cat = categories.find((c) => c.id === t.category_id);
   const acc = accounts.find((a) => a.id === t.account_id);
@@ -68,7 +68,7 @@ export function TxRow({ t, showDate = false }: { t: Transaction; showDate?: bool
             <>{acc?.name} <ArrowLeftRight className="size-3" /> {to?.name}</>
           ) : (
             <>
-              {cat?.name ?? "Uncategorised"} · {acc?.name}
+              {hideCategory ? acc?.name : `${cat?.name ?? "Uncategorised"} · ${acc?.name}`}
             </>
           )}
           {showDate && <> · {prettyDate(t.date)}</>}
@@ -98,7 +98,7 @@ export function TxGroups({ txs }: { txs: Transaction[] }) {
       {groups.map(([date, items]) => {
         const out = items.filter((t) => t.type === "expense").reduce((s, t) => s + t.amount, 0);
         return (
-          <section key={date}>
+          <section key={date} style={{ contentVisibility: "auto", containIntrinsicSize: `auto ${44 + items.length * 58}px` }}>
             <div className="flex items-center justify-between px-2 pb-1 text-xs font-medium text-muted-foreground">
               <span>{prettyDate(date)}</span>
               {out > 0 && <span className="tabular">−{money(out, { short: true })}</span>}

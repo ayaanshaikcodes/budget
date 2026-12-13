@@ -174,7 +174,7 @@ function PhonePreview() {
           <div className="flex items-center gap-2"><span className="grid size-6 place-items-center rounded-lg bg-[#f5a623]/20 text-[#f5a623]"><TrainFront className="size-3" /></span><span className="flex-1">Metro · Transit card</span><span className="tabular">−$12.90</span></div>
         </div>
         <div className="mt-6 flex justify-end">
-          <div className="brand-gradient fab-glow grid size-12 place-items-center rounded-full text-2xl font-light text-black">+</div>
+          <div className="brand-gradient fab-glow relative grid size-12 place-items-center rounded-full text-2xl font-light text-black">+</div>
         </div>
       </div>
     </div>

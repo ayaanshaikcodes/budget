@@ -69,7 +69,8 @@
 
 @layer base {
   * { border-color: var(--border); }
-  html { -webkit-tap-highlight-color: transparent; }
+  html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  body { overscroll-behavior-y: none; }
   body {
     background: var(--background);
     color: var(--foreground);
@@ -91,8 +92,16 @@
   background-size: 48px 48px;
   mask-image: radial-gradient(ellipse at 50% 0%, #000 20%, transparent 70%);
 }
-@keyframes fab-glow { 0%,100% { box-shadow: 0 0 0 0 rgba(129,140,248,.0), 0 10px 30px -6px rgba(94,234,212,.55); } 50% { box-shadow: 0 0 0 8px rgba(129,140,248,.12), 0 14px 40px -4px rgba(129,140,248,.7); } }
-@utility fab-glow { animation: fab-glow 3.2s ease-in-out infinite; }
+/* Glowing + : the halo pulses with transform/opacity only (GPU), the shadow itself is static */
+@keyframes fab-pulse { 0%,100% { opacity: .35; transform: scale(.92); } 50% { opacity: 1; transform: scale(1.12); } }
+@utility fab-glow {
+  box-shadow: 0 10px 30px -6px rgba(94,234,212,.55), 0 4px 14px -4px rgba(129,140,248,.6);
+  &::after {
+    content: ""; position: absolute; inset: -9px; border-radius: 9999px; pointer-events: none;
+    background: radial-gradient(closest-side, transparent 64%, rgba(129,140,248,.38) 76%, transparent 100%);
+    animation: fab-pulse 3.2s ease-in-out infinite; will-change: transform, opacity;
+  }
+}
 @utility no-scrollbar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
 
 @keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
@@ -142,13 +151,18 @@
 .tabbar-on svg { color: var(--accent-2); }
 
 /* ---------- Dashboard glow ---------- */
-@property --hero-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 .hero-glow {
-  background: conic-gradient(from var(--hero-angle), rgba(94,234,212,.75), rgba(129,140,248,.25) 25%, rgba(192,132,252,.7) 50%, rgba(129,140,248,.2) 75%, rgba(94,234,212,.75));
+  position: relative; overflow: hidden; isolation: isolate;
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 4%, transparent), 0 18px 60px -18px rgba(129,140,248,.55), 0 6px 30px -12px rgba(94,234,212,.35);
-  animation: hero-spin 14s linear infinite;
 }
-@keyframes hero-spin { to { --hero-angle: 360deg; } }
+.hero-glow::before {
+  content: ""; position: absolute; left: 50%; top: 50%; width: max(220%, 900px); aspect-ratio: 1; pointer-events: none;
+  background: conic-gradient(rgba(94,234,212,.75), rgba(129,140,248,.25) 25%, rgba(192,132,252,.7) 50%, rgba(129,140,248,.2) 75%, rgba(94,234,212,.75));
+  transform: translate(-50%, -50%); animation: hero-rot 14s linear infinite; will-change: transform;
+}
+.hero-glow > * { position: relative; z-index: 1; }
+@keyframes hero-rot { to { transform: translate(-50%, -50%) rotate(1turn); } }
 .hero-card { background: radial-gradient(120% 90% at 0% 0%, color-mix(in oklab, var(--card) 92%, #5eead4) 0%, var(--card) 45%), var(--card); }
 .dark .hero-card { background: radial-gradient(120% 90% at 0% 0%, #0f1a1c 0%, var(--card) 50%), var(--card); }
 .hero-number { text-shadow: 0 0 28px color-mix(in oklab, var(--accent-2) 45%, transparent); }
@@ -167,7 +181,7 @@
   pointer-events: none;
 }
 .acct-card:hover { box-shadow: 0 10px 30px -12px var(--glow); }
-@media (prefers-reduced-motion: reduce) { .hero-glow { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .hero-glow::before, .fab-glow::after { animation: none; } }
 
 /* Free to spend panel */
 .free-panel {
@@ -181,3 +195,9 @@
 }
 .free-number { background-image: linear-gradient(100deg, var(--foreground), color-mix(in oklab, var(--accent) 70%, var(--foreground))); -webkit-background-clip: text; background-clip: text; color: transparent; }
 :root:not(.dark) .free-number { background-image: linear-gradient(100deg, var(--foreground), #0d9488); }
+
+/* Smooth expand/collapse without measuring heights */
+.expander { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .32s cubic-bezier(.2,.8,.2,1), opacity .22s ease; }
+.expander[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
+.expander > div { min-height: 0; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .expander { transition: none; } }

@@ -14,9 +14,11 @@ export default function TransactionsPage() {
   const { transactions, categories, accounts } = useStore();
   const [q, setQ] = React.useState("");
   const [type, setType] = React.useState<"all" | "expense" | "income" | "transfer">("all");
-  const [cat, setCat] = React.useState("");
+  // page only mounts in the browser (the shell waits for data), so reading the URL here is safe
+  const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+  const [cat, setCat] = React.useState(() => params?.get("cat") ?? "");
   const [acc, setAcc] = React.useState("");
-  const [month, setMonth] = React.useState("");
+  const [month, setMonth] = React.useState(() => params?.get("month") ?? "");
   const [limit, setLimit] = React.useState(80);
 
   const months = React.useMemo(() => [...new Set([monthKey(today()), ...transactions.map((t) => monthKey(t.date))])].sort().reverse(), [transactions]);
@@ -25,7 +27,7 @@ export default function TransactionsPage() {
     const needle = q.trim().toLowerCase();
     return transactions.filter((t) => {
       if (type !== "all" && t.type !== type) return false;
-      if (cat && t.category_id !== cat) return false;
+      if (cat && (cat === "uncategorised" ? t.category_id !== null : t.category_id !== cat)) return false;
       if (acc && t.account_id !== acc && t.to_account_id !== acc) return false;
       if (month && monthKey(t.date) !== month) return false;
       if (needle && !(`${t.description} ${t.notes ?? ""} ${(t.tags ?? []).join(" ")}`.toLowerCase().includes(needle))) return false;
@@ -63,6 +65,7 @@ export default function TransactionsPage() {
           </Select>
           <Select value={cat} onChange={(e) => setCat(e.target.value)} className="h-9 truncate pl-3 pr-8 text-sm" aria-label="Category">
             <option value="">All categories</option>
+            {cat === "uncategorised" && <option value="uncategorised">Uncategorised</option>}
             {categories.map((c) => <option key={c.id} value={c.id}>{c.name}{c.type === "income" ? " (in)" : ""}</option>)}
           </Select>
           <Select value={acc} onChange={(e) => setAcc(e.target.value)} className="h-9 truncate pl-3 pr-8 text-sm" aria-label="Account">
