@@ -297,7 +297,7 @@ function ComposerForm() {
         </div>
       )}
 
-      <div className="sticky bottom-0 -mx-5 flex gap-2 border-t bg-background/95 px-5 pt-3 backdrop-blur">
+      <div className="sticky bottom-0 z-10 -mx-5 -mb-[calc(env(safe-area-inset-bottom)+1.25rem)] flex gap-2 border-t bg-background px-5 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 sm:-mb-5 sm:pb-3">
         {editing ? (
           <>
             <Button type="button" variant="outline" size="icon" className="size-12" aria-label="Delete" onClick={() => { deleteTransaction(editing.id); closeComposer(); }}>

@@ -26,7 +26,7 @@ export function Sheet({
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm data-[state=open]:animate-[fade-in_.2s_ease-out]" />
         <Dialog.Content
           className={cn(
-            "fixed inset-x-0 bottom-0 z-50 max-h-[92dvh] overflow-y-auto rounded-t-3xl border-t bg-background pb-safe shadow-2xl outline-none",
+            "fixed inset-x-0 bottom-0 z-50 max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-3xl border-t bg-background shadow-2xl outline-none",
             "data-[state=open]:animate-[sheet-up_.32s_cubic-bezier(.2,.9,.3,1)]",
             "sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:data-[state=open]:animate-[pop-in_.22s_ease-out]",
             className,
@@ -44,7 +44,7 @@ export function Sheet({
               </Dialog.Close>
             </div>
           </div>
-          <div className="px-5 pb-5">{children}</div>
+          <div className="px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] sm:pb-5">{children}</div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

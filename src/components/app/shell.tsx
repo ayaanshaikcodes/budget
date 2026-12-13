@@ -71,6 +71,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
   const setPending = (href: string) => setPendingNav({ href, from: path });
   // once the path changes the pending highlight is no longer needed
   const current = pendingNav && pendingNav.from === path ? pendingNav.href : path;
+  const [spin, setSpin] = React.useState(0);
   const isActive = (href: string) => (href === "/app" ? current === "/app" : current.startsWith(href));
 
   return (
@@ -139,13 +140,21 @@ function ShellInner({ children }: { children: React.ReactNode }) {
         </div>
       </nav>
 
-      {/* Glowing FAB */}
+      {/* Glowing + disc: slowly turning gradient, quick spin on tap */}
       <button
-        onClick={() => openComposer()}
+        onClick={() => {
+          setSpin((n) => n + 1);
+          openComposer();
+        }}
         aria-label="Add transaction"
-        className="brand-gradient fab-glow fixed bottom-[calc(env(safe-area-inset-bottom)+88px)] right-5 z-40 grid size-14 place-items-center rounded-full text-[#0b0b12] transition active:scale-90 md:bottom-8 md:right-8 md:size-16"
+        className="fab-glow fixed bottom-[calc(env(safe-area-inset-bottom)+88px)] right-5 z-40 size-14 rounded-full transition-transform active:scale-90 md:bottom-8 md:right-8 md:size-16"
       >
-        <Plus className="size-7" strokeWidth={2.4} />
+        <span key={spin} className={cn("fab-disc absolute inset-0 grid place-items-center overflow-hidden rounded-full text-[#0b0b12]", spin > 0 && "fab-burst")}>
+          <span className="fab-disc-color absolute inset-[-25%]" aria-hidden />
+          <span className="fab-disc-grooves absolute inset-0 rounded-full" aria-hidden />
+          <span className="absolute inset-[34%] rounded-full bg-white/25 ring-1 ring-black/10" aria-hidden />
+          <Plus className="relative size-7" strokeWidth={2.4} />
+        </span>
       </button>
 
       <Composer />

@@ -201,3 +201,20 @@
 .expander[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
 .expander > div { min-height: 0; overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .expander { transition: none; } }
+
+/* ---------- The + disc ---------- */
+.fab-disc { isolation: isolate; }
+.fab-disc-color {
+  background: conic-gradient(from 0deg, #a5f3c8, #5eead4, #818cf8, #c084fc, #f0abfc, #5eead4, #a5f3c8);
+  animation: disc-turn 9s linear infinite; will-change: transform; z-index: -1;
+}
+.fab-disc-grooves {
+  background:
+    repeating-radial-gradient(circle at 50% 50%, rgba(255,255,255,.0) 0 2px, rgba(255,255,255,.14) 2.5px, rgba(255,255,255,0) 3.5px),
+    radial-gradient(circle at 30% 25%, rgba(255,255,255,.45), transparent 45%);
+  z-index: -1;
+}
+.fab-burst { animation: disc-burst .7s cubic-bezier(.15,.85,.25,1); }
+@keyframes disc-turn { to { transform: rotate(1turn); } }
+@keyframes disc-burst { from { transform: rotate(0); } to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .fab-disc-color, .fab-burst { animation: none; } }
